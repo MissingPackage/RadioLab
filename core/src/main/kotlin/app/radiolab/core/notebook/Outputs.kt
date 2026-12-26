@@ -35,7 +35,7 @@ class Outputs(start: List<CellOutput> = emptyList()) {
         when (e) {
             is PythonEvent.Output -> print(e.text, e.error)
             is PythonEvent.Value -> put(CellOutput.Value(e.text, e.table, e.latex))
-            is PythonEvent.Failure -> put(CellOutput.Failure(e.kind, e.message, trace(e), e.frames.lastOrNull { it.own }?.let { it.file to it.line }))
+            is PythonEvent.Failure -> put(CellOutput.Failure(e.kind, e.message, trace(e), e.frames.lastOrNull { it.own }?.let { it.file.removeSurrounding("<", ">") to it.line }))
             is PythonEvent.Plot -> {
                 val same = fresh().list.indexOfFirst { it is CellOutput.Plot && it.spec.figure == e.spec.figure }
                 if (same >= 0) part.list[same] = CellOutput.Plot(e.spec) else put(CellOutput.Plot(e.spec))
