@@ -161,6 +161,15 @@ class MainActivity : ComponentActivity(), Radio.Host {
         super.onPause()
     }
 
+    /**
+     * The interface is taken apart before [onDestroy]. An editor that still has the focus then makes
+     * Android look for the next element to focus while the elements are disappearing, and Compose fails.
+     */
+    override fun onStop() {
+        if (isFinishing || isChangingConfigurations) currentFocus?.clearFocus()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         if (app.radio.host === this) { app.radio.host = null; app.files.create = null; app.files.open = null }
         super.onDestroy()

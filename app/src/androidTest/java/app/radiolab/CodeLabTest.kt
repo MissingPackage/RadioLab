@@ -6,11 +6,10 @@ import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -348,7 +347,7 @@ class CodeLabTest {
         assertNotNull(notebook.cells.last().outputs.filterIsInstance<CellOutput.Value>().single().table)
 
         val slider = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
-        compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(notebook.cells.indexOf(interactive))
+        compose.onNodeWithTag("cells").performScrollToIndex(notebook.cells.indexOf(interactive))
         compose.onAllNodes(slider).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(39 / 99f) }
         compose.waitUntil(20_000) { plots(interactive).getOrNull(1)?.let { peaks(it.series.first(), 0.5) } == listOf(40) }
         compose.waitForIdle()

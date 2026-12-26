@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -88,7 +89,7 @@ internal fun NotebookPane(state: CodeState, notebook: NotebookState) {
         if (!LocalKeyboardVisible.current) Tools(notebook)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val height = (maxHeight * 0.45f).coerceIn(190.dp, 320.dp)
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.fillMaxSize().testTag("cells"), list, contentPadding = PaddingValues(top = 6.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(notebook.cells, key = { it.id }) { c ->
                     CellView(state, notebook, c, height, { state.enlarged = it }) { name, line ->
                         // The name comes from the number of the execution, as in "cell 4".
