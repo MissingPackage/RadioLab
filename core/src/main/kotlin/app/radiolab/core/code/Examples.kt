@@ -1,0 +1,32 @@
+package app.radiolab.core.code
+
+import app.radiolab.core.I18n
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
+
+/** Starting points for a project. The programs are in the `examples` resources, one file per language. */
+enum class Example(title: Tr, description: Tr) {
+    NEW(Tr("Progetto vuoto", "Empty project"), Tr("Un file pronto da modificare, con un primo grafico.", "A file ready to be edited, with a first plot.")),
+    SPECTRUM(Tr("Spettro di un segnale", "Spectrum of a signal"), Tr("Tre sinusoidi nel rumore, separate con la FFT di NumPy.", "Three sinusoids in noise, separated with NumPy's FFT.")),
+    FSK(Tr("Messaggio in FSK", "FSK message"), Tr("Modulazione, rumore, spettrogramma e rilettura dei bit.", "Modulation, noise, spectrogram and reading the bits back.")),
+    BER(Tr("Tasso d'errore", "Bit error rate"), Tr("Simulazione Monte Carlo di BPSK, OOK e FSK contro la teoria.", "Monte Carlo simulation of BPSK, OOK and FSK against theory.")),
+    PATH_LOSS(Tr("RSSI e distanza", "RSSI and distance"), Tr("Regressione, residui e l'incertezza della distanza stimata.", "Regression, residuals and the uncertainty of the estimated distance.")),
+    SUBGHZ(Tr("Impulsi Sub-GHz", "Sub-GHz pulses"), Tr("Istogrammi, gruppi di durate e decodifica di un protocollo didattico.", "Histograms, groups of durations and decoding of a teaching protocol.")),
+    BTHOME(Tr("Pacchetto BTHome", "BTHome packet"), Tr("Un annuncio BLE letto byte per byte.", "A BLE advertisement read byte by byte."));
+
+    val title: String by title
+    val description: String by description
+
+    val program: String
+        get() = Example::class.java.getResourceAsStream("/app/radiolab/core/examples/${name.lowercase()}.${I18n.language.code}.py")!!.use { it.reader().readText() }
+
+    /** Files of a new project called [project]. */
+    fun files(project: String): Map<String, String> = mapOf(
+        "main.py" to program,
+        "config.json" to "{\n  \"seed\": 42\n}\n",
+        "README.md" to "# $project\n\n" + (if (this == NEW) "" else "$description\n\n") + tr(
+            "- `main.py`: il programma\n- `config.json`: i parametri, da leggere con `files.load_json(\"config.json\")`\n- `results/`: i risultati salvati dal programma\n",
+            "- `main.py`: the program\n- `config.json`: the parameters, to be read with `files.load_json(\"config.json\")`\n- `results/`: the results saved by the program\n",
+        ),
+    )
+}

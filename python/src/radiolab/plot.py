@@ -30,6 +30,8 @@ __all__ = [
 COLORS = ("amber", "cyan", "rose", "violet")
 # Beyond this many points a line is reduced to the extremes of each interval, as an oscilloscope does.
 MAX_POINTS = 200_000
+# Scattered points hide each other well before this number: beyond it a random part of them is drawn.
+MAX_SCATTER = 20_000
 _ids = itertools.count(1)
 
 
@@ -48,7 +50,10 @@ def _numbers(values, what):
         raise ValueError(f"{what} is complex: plot its .real, .imag or abs(), or use waveform or constellation")
     if a.dtype == object:
         a = np.array([np.nan if v is None else v for v in a], dtype=float)
-    return a.astype(float)
+    a = a.astype(float)
+    # Infinite values cannot be drawn: they leave a gap, as missing ones do.
+    a[np.isinf(a)] = np.nan
+    return a
 
 
 def _axis(label):
@@ -112,6 +117,9 @@ class Figure:
                 draw = "path"  # Not a function of x: joined in the order given.
             else:
                 x, y, reduced = _reduce(x, y)
+        elif draw == "points" and len(x) > MAX_SCATTER:
+            keep = np.sort(np.random.default_rng(0).choice(len(x), MAX_SCATTER, replace=False))
+            x, y, reduced = x[keep], y[keep], True
         upper = more.pop("upper", None)
         if upper is not None:
             upper = _numbers(upper, "upper")
@@ -143,10 +151,12 @@ class Figure:
         return self._add("band", x, low, label, color, upper=high)
 
     def vline(self, x, label=""):
+        """Vertical dashed line with a label."""
         self._guides.append({"value": float(x), "label": str(label), "vertical": True})
         return self
 
     def hline(self, y, label=""):
+        """Horizontal dashed line with a label."""
         self._guides.append({"value": float(y), "label": str(label), "vertical": False})
         return self
 
@@ -161,7 +171,7 @@ class Figure:
         if len(x) != columns or len(y) != rows:
             raise ValueError(f"The map is {rows} × {columns}, but y has {len(y)} values and x has {len(x)}")
         # More cells than pixels only cost memory: neighbouring ones are merged keeping the highest.
-        for axis, limit in ((0, 512), (1, 1024)):
+        for axis, limit in ((0, 256), (1, 400)):
             size = int(np.ceil(a.shape[axis] / limit))
             if size > 1:
                 starts = np.arange(0, a.shape[axis], size)
@@ -179,6 +189,7 @@ class Figure:
         return self
 
     def show(self):
+        """Sends the figure to the app."""
         if not self._series and self._heat is None:
             raise ValueError("The figure is empty")
         parts, offset = [], 0
@@ -239,6 +250,7 @@ def line(x, y=None, **options):
 
 
 def scatter(x, y=None, **options):
+    """Separate points. Beyond 20,000 a random part of them is drawn."""
     return _simple("scatter", x, y, options)
 
 
@@ -248,19 +260,23 @@ def step(x, y=None, **options):
 
 
 def stem(x, y=None, **options):
+    """Vertical lines from zero, for values that exist only at some points."""
     return _simple("stem", x, y, options)
 
 
 def bar(x, y=None, **options):
+    """Bars centred on x."""
     return _simple("bar", x, y, options)
 
 
 def band(x, low, high, **options):
+    """Shaded area between two curves."""
     axes = _split(options)
     return Figure(**axes).band(x, low, high, **options).show()
 
 
 def heatmap(z, x=None, y=None, **options):
+    """Coloured map of `z[row, column]`: rows follow y from bottom to top, columns follow x."""
     axes = _split(options)
     return Figure(**axes).heatmap(z, x, y, **options).show()
 
@@ -311,7 +327,7 @@ def ecdf(values, **options):
 
 
 def regression(model, confidence=0.95, **options):
-    """Data, line, confidence band of the line and band of single observations. For a path loss the axis is the distance."""
+    """Data, line, confidence band of the line and band of single observations. For a path loss the axis is the logarithm of the distance."""
     from .stats import PathLoss
     path = isinstance(model, PathLoss)
     axes = _split(options, **({"xlabel": _t("log₁₀(distanza / 1 m)", "log₁₀(distance / 1 m)"), "ylabel": "RSSI (dBm)"} if path else {}))
@@ -389,6 +405,7 @@ def spectrum(x, sample_rate=None, window="hann", **options):
 
 
 def psd(x, sample_rate=None, segment=1024, **options):
+    """Power spectral density in decibels per hertz."""
     from . import dsp
     s = x if isinstance(x, dsp.Spectrum) else dsp.psd(x, sample_rate, segment)
     return _draw_spectrum(s, options, _t("Densità di potenza", "Power density"))

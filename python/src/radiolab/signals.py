@@ -266,6 +266,7 @@ def to_bits(bits):
 
 
 def random_bits(count, seed=None):
+    """Independent bits, 0 and 1 with equal probability."""
     return np.random.default_rng(seed).integers(0, 2, count)
 
 

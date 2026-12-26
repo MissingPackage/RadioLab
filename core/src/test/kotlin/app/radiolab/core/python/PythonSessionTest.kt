@@ -1,5 +1,9 @@
 package app.radiolab.core.python
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import app.radiolab.core.code.Example
+import app.radiolab.core.code.Workspace
 import app.radiolab.core.python.PythonEvent.Failure
 import app.radiolab.core.python.PythonEvent.Finished
 import app.radiolab.core.python.PythonEvent.InputRequested
@@ -152,6 +156,22 @@ class PythonSessionTest {
             """.trimIndent(),
         )
         assertEquals("[20.6, 15.9]\n12.5\nbad_argument\n", r.output.replace("12.500000000000000", "12.5"))
+    }
+
+    @Test fun everyExampleRunsInBothLanguages() {
+        val workspace = Workspace(folder.root)
+        for (language in Language.entries) for (example in Example.entries) {
+            val name = "${example.name} ${language.code}"
+            val files = I18n.within(language) { example.files(name) }
+            workspace.create(name, files)
+            session.run(RunRequest(RunMode.FILE, files.getValue("main.py"), workspace.directory(name).path, workspace.directory(name).path + "/main.py"))
+            val r = until<Finished>()
+            assertEquals("$name: ${r.filterIsInstance<Failure>().firstOrNull()?.text}", RunOutcome.DONE, r.outcome)
+            assertFalse(name, r.any { it is Output && it.error })
+            assertTrue(name, r.output.isNotBlank())
+            assertEquals(name, example != Example.BTHOME, r.any { it is Plot })
+            if (System.getenv("SHOW_EXAMPLES") != null) println("== $name\n${r.output}")
+        }
     }
 
     @Test fun aMissingInterpreterIsExplained() {

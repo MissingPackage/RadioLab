@@ -40,10 +40,12 @@ def clean_rssi(values):
 
 
 def dbm_to_mw(dbm):
+    """From dBm to milliwatts."""
     return 10 ** (np.asarray(dbm, dtype=float) / 10)
 
 
 def mw_to_dbm(milliwatt):
+    """From milliwatts to dBm."""
     return 10 * np.log10(np.asarray(milliwatt, dtype=float))
 
 
@@ -62,6 +64,7 @@ class Description(namedtuple("Description", "n missing mean sd median low high e
 
 
 def describe(x):
+    """Count, mean, spread, extremes and effective size, leaving out missing values."""
     a = np.asarray(x, dtype=float).ravel()
     f = _finite(a)
     if len(f) == 0:
@@ -194,6 +197,7 @@ class Regression:
         self.intercept_error = float(self.sigma * np.sqrt(1 / self.n + self._mean ** 2 / self._sxx))
 
     def predict(self, x):
+        """Value of the line at x."""
         return self.intercept + self.slope * np.asarray(x, dtype=float)
 
     def _t(self, confidence):
@@ -212,6 +216,7 @@ class Regression:
         return self.predict(x) - half, self.predict(x) + half
 
     def summary(self):
+        """Results in words, ready to print."""
         return (f"y = {self.intercept:.4g} + {self.slope:.4g}·x   (n = {self.n})\n"
                 f"slope {self.slope:.4g}, 95% interval {self.slope_interval()}\n"
                 f"residual standard deviation {self.sigma:.4g}, R² = {self.r2:.3f}")
@@ -221,6 +226,7 @@ class Regression:
 
 
 def linear_regression(x, y):
+    """Fits a least-squares line. See Regression for what it returns."""
     return Regression(x, y)
 
 
@@ -248,6 +254,7 @@ class PathLoss(Regression):
         return Interval(-high / 10, -low / 10)
 
     def rssi_at(self, distance):
+        """Expected RSSI at a distance in metres."""
         return self.predict(np.log10(np.asarray(distance, dtype=float)))
 
     def distance_for(self, rssi):

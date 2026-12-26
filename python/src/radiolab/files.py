@@ -68,6 +68,7 @@ def _plain(value):
 
 
 def save_json(name, value):
+    """Writes dictionaries, lists, numbers and arrays as JSON."""
     if os.path.dirname(name):
         os.makedirs(os.path.dirname(name), exist_ok=True)
     with open(name, "w", encoding="utf-8") as f:
@@ -76,5 +77,6 @@ def save_json(name, value):
 
 
 def load_json(name):
+    """Reads a JSON file."""
     with open(name, encoding="utf-8") as f:
         return json.load(f)
