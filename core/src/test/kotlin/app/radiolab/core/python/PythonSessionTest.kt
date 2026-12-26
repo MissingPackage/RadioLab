@@ -167,7 +167,7 @@ class PythonSessionTest {
             session.run(RunRequest(RunMode.FILE, files.getValue("main.py"), workspace.directory(name).path, workspace.directory(name).path + "/main.py"))
             val r = until<Finished>()
             assertEquals("$name: ${r.filterIsInstance<Failure>().firstOrNull()?.text}", RunOutcome.DONE, r.outcome)
-            assertFalse(name, r.any { it is Output && it.error })
+            assertEquals(name, "", r.filterIsInstance<Output>().filter { it.error }.joinToString("") { it.text })
             assertTrue(name, r.output.isNotBlank())
             assertEquals(name, example != Example.BTHOME, r.any { it is Plot })
             if (System.getenv("SHOW_EXAMPLES") != null) println("== $name\n${r.output}")

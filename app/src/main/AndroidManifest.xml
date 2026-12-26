@@ -20,13 +20,16 @@
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
+    <!-- pageSizeCompat: the numerical libraries are built for memory pages of 4 kB, newer phones may use 16 kB. -->
     <application
         android:name=".RadioLabApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:pageSizeCompat="enabled"
         android:supportsRtl="true"
-        android:theme="@style/Theme.RadioLab">
+        android:theme="@style/Theme.RadioLab"
+        tools:targetApi="36">
 
         <!-- configChanges: opening or closing a foldable rearranges the screen without losing the running experiment. -->
         <activity
@@ -52,5 +55,11 @@
                 <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
+
+        <!-- The interpreter: a crash, an endless loop or a full memory ends this process and not the app. -->
+        <service
+            android:name=".code.PythonService"
+            android:exported="false"
+            android:process=":python" />
     </application>
 </manifest>

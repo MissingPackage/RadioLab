@@ -24,8 +24,13 @@ jobs:
         with:
           python-version: "3.10"
       - uses: gradle/actions/setup-gradle@v6
+      - name: Test the Python library and the interpreter host
+        run: |
+          pip install -q -r python/requirements.txt pytest
+          python -m pytest -q python/tests
+      # With an interpreter at hand the core tests also run every example program through the real protocol.
       - name: Test the maths core and the parsers
-        run: ./gradlew :core:test
+        run: RADIOLAB_PYTHON="$(which python)" RADIOLAB_PYTHON_SOURCE="$PWD/python/src" ./gradlew :core:test
       - name: Lesson tests, build and lint
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug -Pabi=arm64-v8a
       - name: Prepare the APK

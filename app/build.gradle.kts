@@ -15,8 +15,8 @@ android {
         applicationId = "app.radiolab.edu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Every architecture carries its own copy of Python and its packages: published APKs hold one, chosen with -Pabi.
         ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a,x86_64").split(",") }

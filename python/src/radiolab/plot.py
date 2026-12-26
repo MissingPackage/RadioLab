@@ -294,7 +294,7 @@ def _valid(values):
 def histogram(values, bins="auto", density=False, **options):
     """Counts per interval, or a density of total area 1. Missing values are left out."""
     a = _valid(values)
-    if bins == "auto":
+    if isinstance(bins, str) and bins == "auto":
         edges = np.histogram_bin_edges(a, "auto")
         bins = min(200, max(1, len(edges) - 1))
         # Whole numbers, such as RSSI in dBm, get bins that are whole numbers wide: no comb effect.

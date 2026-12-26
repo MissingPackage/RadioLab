@@ -33,6 +33,9 @@ def signature(value):
         return found[1].replace(", /, out=None, *, where=True, casting='same_kind', order='K', dtype=None, subok=True[, signature, extobj]", "") if found else "()"
     text = re.sub(r"<class '([\w.]+)'>", r"\1", text)
     text = re.sub(r"<(?:function|built-in function) (\w+)(?: at 0x\w+)?>", r"\1", text)
+    text = re.sub(r"<([A-Z]\w+\.\w+): \d+>", r"\1", text)
+    # What is left, such as the output stream in use, means nothing to who reads and changes from run to run.
+    text = re.sub(r"<(?:[^<>]|<[^<>]*>)*>", "…", text)
     return "(…)" if " at 0x" in text or len(text) > 160 else text
 
 
@@ -90,7 +93,7 @@ def other_entries(name):
     module = importlib.import_module(name)
     names = getattr(module, "__all__", None) or [n for n in dir(module) if not n.startswith("_")]
     entries = []
-    for key in sorted(set(names), key=str.lower):
+    for key in sorted(set(names), key=lambda n: (n.lower(), n)):
         value = getattr(module, key, None)
         if value is None or key.startswith("_") or inspect.ismodule(value):
             continue
