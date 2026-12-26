@@ -17,6 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import app.radiolab.R
 import app.radiolab.core.code.Completion
+import app.radiolab.core.code.JavaScriptSyntax
 import app.radiolab.core.code.PythonSyntax
 import app.radiolab.core.code.SuggestionKind
 import app.radiolab.core.code.Syntax
@@ -28,6 +29,7 @@ import app.radiolab.ui.code.EditorOptions
 import app.radiolab.ui.code.EditorSlot
 import app.radiolab.ui.code.Shortcut
 import app.radiolab.ui.theme.Lab
+import app.radiolab.core.mjs.MjsCompletion
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.EditorKeyEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
@@ -312,11 +314,18 @@ private class LabLanguage(private val syntax: Syntax?, private val localModules:
     }
 
     override fun requireAutoComplete(content: ContentReference, position: CharPosition, publisher: CompletionPublisher, extraArguments: Bundle) {
-        if (syntax !== PythonSyntax) return
         val text = StringBuilder(programBefore()).append('\n')
-        for (i in 0 until content.lineCount) text.append(content.getLine(i)).append('\n')
-        val before = content.getLine(position.line).take(position.column)
-        for (s in Completion.suggest(text.toString(), before, localModules())) {
+        var cursor = 0
+        for (i in 0 until content.lineCount) {
+            if (i == position.line) cursor = text.length + position.column
+            text.append(content.getLine(i)).append('\n')
+        }
+        val suggestions = when (syntax) {
+            PythonSyntax -> Completion.suggest(text.toString(), content.getLine(position.line).take(position.column), localModules())
+            JavaScriptSyntax -> MjsCompletion.suggest(text.toString(), text.substring(0, cursor.coerceAtMost(text.length)))
+            else -> return
+        }
+        for (s in suggestions) {
             publisher.addItem(SimpleCompletionItem(s.label, s.detail, s.replaced, s.insert).kind(kind(s.kind)))
         }
     }

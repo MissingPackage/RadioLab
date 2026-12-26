@@ -323,7 +323,7 @@ class CodeLabTest {
     }
 
     @Test fun everyExampleRuns() {
-        for (e in Example.entries.filter { it != Example.NOTEBOOK && !it.needsDevice }) {
+        for (e in Example.entries.filter { it != Example.NOTEBOOK && it != Example.SCRIPT && !it.needsDevice }) {
             compose.runOnUiThread { state.create(services, app.services.preferences, services.workspace.freeName(e.title), e) }
             compose.waitUntil(5000) { state.active?.handle != null }
             val r = run()

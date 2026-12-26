@@ -1,5 +1,6 @@
 package app.radiolab.core.flipper
 
+import app.radiolab.core.tr
 import java.text.Normalizer
 
 /** How the script on the Flipper compares with the one on the phone. */
@@ -47,6 +48,11 @@ object FlipperScripts {
         return clean.take(60).ifEmpty { "_" }
     }
 
+    private val LOADED = Regex("""\bload\s*\(\s*__dirname\s*\+\s*["']/([^"']+)["']""")
+
+    /** Files that a script loads from its own folder: they have to be sent with it. */
+    fun loads(script: String): List<String> = LOADED.findAll(script).map { it.groupValues[1] }.distinct().toList()
+
     fun compare(client: FlipperClient, path: String, content: ByteArray): Delivery {
         val there = client.stat(path) ?: return Delivery.ABSENT
         return if (!there.folder && there.size == content.size.toLong() && client.md5(path) == FlipperClient.md5(content)) Delivery.SAME else Delivery.DIFFERENT
@@ -60,7 +66,7 @@ object FlipperScripts {
 
     /** Opens the script with the runner of the Flipper. Nothing else may be open there. */
     fun run(client: FlipperClient, path: String): Launch {
-        if (client.stat(path) == null) throw FlipperException("$path is not on the Flipper", "not_found", RpcProblem.MISSING)
+        if (client.stat(path) == null) throw FlipperException(tr("Sul Flipper non c'è $path", "$path is not on the Flipper"), "not_found", RpcProblem.MISSING)
         if (client.appIsRunning()) throw FlipperException(RpcProblem.APP_RUNNING.message, "busy", RpcProblem.APP_RUNNING)
         if (opens(client, RUNNER, path)) return Launch.OPENED
         for (f in RUNNER_FILES) if (client.stat(f) != null && opens(client, f, path)) return Launch.OPENED

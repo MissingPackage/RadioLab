@@ -15,6 +15,7 @@ import app.radiolab.core.ble.RssiSample
 import app.radiolab.core.gatt.DeviceSpec
 import app.radiolab.ui.code.CodeServices
 import app.radiolab.ui.devices.ProgramGate
+import app.radiolab.ui.flipper.FlipperDesk
 import kotlinx.coroutines.flow.StateFlow
 
 /*
@@ -224,6 +225,7 @@ class Services(
     val code: CodeServices,
     /** Questions of the running program. */
     val gate: ProgramGate = ProgramGate(),
+    val flipper: FlipperDesk,
 )
 
 /** Small settings kept on the device: language, editor font size and the like. */

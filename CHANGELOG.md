@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.3.0
+
+### Added
+- **Scripts for the Flipper**: `.js` files are written on the phone and run on the Flipper, with its own JavaScript interpreter (mJS).
+  - Three separate actions: save on the phone, upload to the Flipper, run on the Flipper. Each says what is known about its result. An upload is compared with the original by checksum and never starts anything.
+  - Files that a script loads with `load(__dirname + "/other.js")` are uploaded with it. A file changed on the Flipper since the last upload is replaced only after a question.
+  - If the firmware does not let the phone start a script, the app says so and explains how to do it by hand.
+- A check of the scripts while they are being written: syntax that mJS does not have, names, types, modules loaded twice or in the wrong order, arguments out of range. Suggestions that follow the type of a variable, and the parameters of the function under the cursor.
+- A guide to the JavaScript modules of the Flipper, in English and Italian, and six starting points for a script.
+- **BLE → Flipper**: the display of the connected Flipper, live, with its keys, and its files: browse, copy in both directions, new folder, rename, delete.
+
+### Changed
+- When a device is found only as a beacon, connecting says so instead of failing.
+- Messages of the Flipper connection follow the language of the app.
+
+The Flipper does not tell the phone whether a script succeeded: the app shows its display and the files it writes, and claims nothing more. All of this is tested with a simulated Flipper and has not been tried on a real one yet.
+
 ## 2.2.0
 
 ### Added

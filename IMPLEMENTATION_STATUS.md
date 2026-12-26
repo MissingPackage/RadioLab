@@ -1,6 +1,6 @@
 # Implementation status
 
-State at version 2.2.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
+State at version 2.3.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
 
 ## Code section
 
@@ -24,7 +24,10 @@ State at version 2.2.0. "Emulator" means that an automatic test exercises the re
 | `radiolab.devices`, `radiolab.archive` | done | computer, emulator |
 | Questions before a program touches a device | done | computer, emulator |
 | `radiolab.experiment` | not started | 2.4 |
-| JavaScript for the Flipper | not started | 2.3; files can be edited, with colouring, but not sent |
+| JavaScript for the Flipper: check, suggestions, parameters, guide | done | computer; the verdicts on the grammar were compared with the mJS interpreter compiled for a computer |
+| Upload to the Flipper, run, instructions to start by hand | done | simulated Flipper, computer and emulator; **not yet with a real one** |
+| Live display and keys of the Flipper | done | simulated Flipper; **not yet with a real one**, vertical orientation included |
+| Files of the Flipper: list, copy, folders, rename, delete | done | simulated Flipper; **not yet with a real one** |
 
 ## Known limits
 
@@ -34,7 +37,9 @@ State at version 2.2.0. "Emulator" means that an automatic test exercises the re
 - The formulas cover the usual LaTeX mathematics, not packages or macros.
 - Programs listen while the screen is on: Android delivers no advertisements when it is off, so the app keeps the screen on while a program listens.
 - One program at a time, and one connection to each Flipper, shared by programs and screens.
-- Suggestions do not know the type of variables.
+- Suggestions for Python do not know the type of variables. Those for the Flipper follow the first value of a variable.
+- A script on the Flipper cannot send its output to the phone, and the Flipper does not report how it ended. What it prints is visible on the live display; data have to go through a file.
+- The check of the scripts knows version 1.0 of the JavaScript SDK. Alternative firmwares add or remove modules: a script without problems here may still stop on the Flipper.
 - Packages written in C cannot be added on the phone; `pip` is not available. Modules in pure Python can be copied into a project.
 - The interpreter is isolated from crashes, not from malicious code: see [ARCHITECTURE.md](ARCHITECTURE.md#python).
 - Phones with 16 kB memory pages rely on Android's compatibility mode, not tried yet.

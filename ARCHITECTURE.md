@@ -44,11 +44,20 @@ A question that waits does not count towards the time limit, and stopping the pr
 
 ### Flipper Zero
 
-`core/flipper` holds the remote control protocol: messages written by hand from the published `.proto` files (`Proto.kt`, `Rpc.kt`), the serial service with its flow control (`FlipperPort.kt`) and the operations (`FlipperClient.kt`). `FlipperHub` keeps one connection for each Flipper and shares it.
+`core/flipper` holds the remote control protocol: messages written by hand from the published `.proto` files (`Proto.kt`, `Rpc.kt`), the serial service with its flow control (`FlipperPort.kt`) and the operations (`FlipperClient.kt`). `FlipperScripts.kt` sends and starts scripts. `FlipperHub` keeps one connection for each Flipper and shares it.
 
 - The phone may send only as many bytes as the Flipper has declared free. The Flipper declares its buffer again only when it is empty, so the client spends exactly the credit received.
 - A message is always sent whole, even if the program that asked for it is stopped, or the next one could not be read.
+- The answers arrive on the same stream as the pictures of the display, which have no request of their own: the client gives those to a listener and keeps waiting for the answer.
 - A file is written under a temporary name, compared by MD5 and only then renamed: an interrupted transfer never leaves half a file in place of a good one.
+
+`FlipperDesk` (`app/ui/flipper`) is what the screens use: one task at a time on its own thread, with progress and cancellation, over the same `FlipperHub` as the programs. It does not import Android classes and is tested with the simulated Flipper of `core/src/simulated`, which the emulator tests share.
+
+### Scripts for the Flipper
+
+`core/mjs` reads mJS, the JavaScript interpreter of the Flipper. The app does not contain mJS itself: it has its own tokeniser, parser (`MjsParser.kt`) and checks (`MjsCheck.kt`), written to reach the same verdicts. `flipper_api.txt` describes modules, functions and parameters in two languages and feeds the check, the suggestions and the guide. `python/tools/check_flipper_api.py` compares its names with the type definitions of a firmware.
+
+A script is started by asking the Flipper to open its *JS Runner* on the file. The runner does not speak the remote control protocol. The phone knows that it opened, and by asking periodically that it is still open. It does not know whether the script succeeded, and the interface says no more than that.
 
 ### Notebooks
 

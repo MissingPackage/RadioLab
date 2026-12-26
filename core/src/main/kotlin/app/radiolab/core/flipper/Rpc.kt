@@ -1,5 +1,7 @@
 package app.radiolab.core.flipper
 
+import app.radiolab.core.Tr
+
 /** Contents of `PB.Main` used by this app, with their field number. */
 object RpcTag {
     const val EMPTY = 4
@@ -95,28 +97,30 @@ class RpcAssembler(private val limit: Int = 1 shl 20) {
 }
 
 /** Answers of the Flipper other than "done", from `CommandStatus`. */
-enum class RpcProblem(val number: Int, val code: String, val message: String) {
-    UNKNOWN(1, "error", "The Flipper reports an unknown error"),
-    DECODE(2, "protocol", "The Flipper could not read the request"),
-    NOT_IMPLEMENTED(3, "not_supported", "This firmware does not know the request"),
-    BUSY(4, "busy", "The Flipper is busy"),
-    NOT_READY(5, "no_card", "The storage is not ready: is the microSD card inserted?"),
-    EXISTS(6, "exists", "The file or folder already exists"),
-    MISSING(7, "not_found", "The file or folder does not exist"),
-    BAD_REQUEST(8, "bad_argument", "The storage does not accept the request"),
-    DENIED(9, "denied", "The Flipper denies access"),
-    BAD_NAME(10, "bad_name", "The name is not valid: only ASCII characters are accepted"),
-    INTERNAL(11, "storage", "The storage reports an internal error"),
-    STORAGE_NOT_IMPLEMENTED(12, "not_supported", "The storage does not support the request"),
-    ALREADY_OPEN(13, "in_use", "The file is in use on the Flipper"),
-    INTERRUPTED(14, "interrupted", "The transfer was interrupted by another request"),
-    BAD_PARAMETERS(15, "bad_argument", "A parameter is missing or not valid"),
-    APP_CANNOT_START(16, "cannot_start", "The app could not start"),
-    APP_RUNNING(17, "busy", "Another app is running on the Flipper: close it first"),
-    NOT_EMPTY(18, "not_empty", "The folder is not empty"),
-    SCREEN_BUSY(19, "busy", "The screen of the Flipper is already being shown elsewhere"),
-    APP_NOT_RUNNING(21, "not_running", "No app that accepts commands is running"),
-    APP_FAILED(22, "app_failed", "The app could not carry out the command");
+enum class RpcProblem(val number: Int, val code: String, message: Tr) {
+    UNKNOWN(1, "error", Tr("Il Flipper segnala un errore sconosciuto", "The Flipper reports an unknown error")),
+    DECODE(2, "protocol", Tr("Il Flipper non è riuscito a leggere la richiesta", "The Flipper could not read the request")),
+    NOT_IMPLEMENTED(3, "not_supported", Tr("Questo firmware non conosce la richiesta", "This firmware does not know the request")),
+    BUSY(4, "busy", Tr("Il Flipper è occupato", "The Flipper is busy")),
+    NOT_READY(5, "no_card", Tr("La memoria non è pronta: la microSD è inserita?", "The storage is not ready: is the microSD card inserted?")),
+    EXISTS(6, "exists", Tr("Il file o la cartella esiste già", "The file or folder already exists")),
+    MISSING(7, "not_found", Tr("Il file o la cartella non esiste", "The file or folder does not exist")),
+    BAD_REQUEST(8, "bad_argument", Tr("La memoria non accetta la richiesta", "The storage does not accept the request")),
+    DENIED(9, "denied", Tr("Il Flipper nega l'accesso", "The Flipper denies access")),
+    BAD_NAME(10, "bad_name", Tr("Il nome non è valido: sono accettati solo caratteri ASCII", "The name is not valid: only ASCII characters are accepted")),
+    INTERNAL(11, "storage", Tr("La memoria segnala un errore interno", "The storage reports an internal error")),
+    STORAGE_NOT_IMPLEMENTED(12, "not_supported", Tr("La memoria non permette la richiesta", "The storage does not support the request")),
+    ALREADY_OPEN(13, "in_use", Tr("Il file è in uso sul Flipper", "The file is in use on the Flipper")),
+    INTERRUPTED(14, "interrupted", Tr("Il trasferimento è stato interrotto da un'altra richiesta", "The transfer was interrupted by another request")),
+    BAD_PARAMETERS(15, "bad_argument", Tr("Un parametro manca o non è valido", "A parameter is missing or not valid")),
+    APP_CANNOT_START(16, "cannot_start", Tr("L'app non è riuscita ad avviarsi", "The app could not start")),
+    APP_RUNNING(17, "busy", Tr("Sul Flipper è aperta un'altra app: prima chiudila", "Another app is running on the Flipper: close it first")),
+    NOT_EMPTY(18, "not_empty", Tr("La cartella non è vuota", "The folder is not empty")),
+    SCREEN_BUSY(19, "busy", Tr("Lo schermo del Flipper viene già mostrato altrove", "The screen of the Flipper is already being shown elsewhere")),
+    APP_NOT_RUNNING(21, "not_running", Tr("Non è aperta nessuna app che accetta comandi", "No app that accepts commands is running")),
+    APP_FAILED(22, "app_failed", Tr("L'app non è riuscita a eseguire il comando", "The app could not carry out the command"));
+
+    val message: String by message
 
     companion object {
         fun of(number: Int) = entries.firstOrNull { it.number == number }

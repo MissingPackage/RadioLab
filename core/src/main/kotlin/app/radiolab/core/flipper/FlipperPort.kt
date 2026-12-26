@@ -2,6 +2,7 @@ package app.radiolab.core.flipper
 
 import app.radiolab.core.ble.BleConnection
 import app.radiolab.core.ble.LinkException
+import app.radiolab.core.tr
 import app.radiolab.core.ble.RemoteCharacteristic
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -34,7 +35,7 @@ class SerialServicePort(private val link: BleConnection, private val waitSeconds
     private var closed: String? = null
 
     private fun need(uuid: String): RemoteCharacteristic =
-        link.find(SERVICE, uuid) ?: throw FlipperException("This device does not offer the serial service of the Flipper", "not_a_flipper")
+        link.find(SERVICE, uuid) ?: throw FlipperException(tr("Questo dispositivo non offre il servizio seriale del Flipper", "This device does not offer the serial service of the Flipper"), "not_a_flipper")
 
     override fun listen(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) {
         link.onClosed { reason ->
@@ -64,7 +65,7 @@ class SerialServicePort(private val link: BleConnection, private val waitSeconds
             val n = lock.withLock {
                 var left = TimeUnit.SECONDS.toNanos(waitSeconds)
                 while (credit == 0 && closed == null) {
-                    if (left <= 0) throw LinkException("The Flipper has stopped receiving", LinkException.TIMEOUT)
+                    if (left <= 0) throw LinkException(tr("Il Flipper ha smesso di ricevere", "The Flipper has stopped receiving"), LinkException.TIMEOUT)
                     left = renewed.awaitNanos(left)
                 }
                 closed?.let { throw LinkException(it, LinkException.LOST) }

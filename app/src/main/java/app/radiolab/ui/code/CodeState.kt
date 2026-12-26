@@ -17,6 +17,8 @@ import app.radiolab.core.code.Example
 import app.radiolab.core.code.Syntax
 import app.radiolab.core.code.Workspace
 import app.radiolab.core.code.WorkspaceException
+import app.radiolab.core.mjs.MjsReport
+import app.radiolab.core.mjs.ScriptTemplate
 import app.radiolab.core.notebook.NotebookFormatException
 import app.radiolab.core.python.RunMode
 import app.radiolab.core.tr
@@ -110,7 +112,10 @@ class Document(val project: String, path: String, text: String, private val onEd
 
     /** Position to go back to when the editor is shown again. */
     var line by mutableStateOf(0)
-    var column = 0
+    var column by mutableStateOf(0)
+
+    /** What the check of a script for the Flipper has found, once it has run. */
+    var report by mutableStateOf<MjsReport?>(null)
 
     /** Whatever the editor wants to keep while the file is not on the screen, such as the undo history. */
     var kept: Any? = null
@@ -121,6 +126,9 @@ class Document(val project: String, path: String, text: String, private val onEd
     val name: String get() = path.substringAfterLast('/')
     val syntax: Syntax? get() = Syntax.forFile(path)
     val isPython: Boolean get() = path.endsWith(".py")
+
+    /** A program for the Flipper, not for this phone. */
+    val isScript: Boolean get() = path.endsWith(".js")
     val unsaved: Boolean get() = edits != saved
     val revision: Int get() = edits
     val text: String get() = notebook?.write() ?: handle?.text() ?: held
@@ -154,13 +162,23 @@ class Document(val project: String, path: String, text: String, private val onEd
 
 enum class CodeView(label: Tr) {
     FILES(Tr("File", "Files")), EDITOR(Tr("Editor")), OUTPUT(Tr("Uscita", "Output")), PLOTS(Tr("Grafici", "Plots")),
-    VARIABLES(Tr("Variabili", "Variables")), GUIDE(Tr("Guida", "Guide"));
+    VARIABLES(Tr("Variabili", "Variables")), FLIPPER(Tr("Flipper")), GUIDE(Tr("Guida", "Guide"));
 
     val label: String by label
 
     companion object {
         /** The cells of a notebook show their own output: the views of the programs would stay empty. */
-        val ofNotebook = listOf(FILES, EDITOR, VARIABLES, GUIDE)
+        private val ofNotebook = listOf(FILES, EDITOR, VARIABLES, GUIDE)
+
+        /** A script runs elsewhere: nothing it does reaches the output of the programs. */
+        private val ofScript = listOf(FILES, EDITOR, FLIPPER, GUIDE)
+        private val ofProgram = entries - FLIPPER
+
+        fun of(d: Document?): List<CodeView> = when {
+            d?.notebook != null -> ofNotebook
+            d?.isScript == true -> ofScript
+            else -> ofProgram
+        }
     }
 }
 
@@ -170,6 +188,7 @@ sealed interface CodeDialog {
     class RenameProject(val project: String) : CodeDialog
     class DeleteProject(val project: String) : CodeDialog
     class NewFile(val folder: String) : CodeDialog
+    object NewScript : CodeDialog
     class RenameFile(val path: String) : CodeDialog
     class DeleteFile(val path: String, val directory: Boolean) : CodeDialog
     class History(val document: Document) : CodeDialog
@@ -196,6 +215,8 @@ class CodeState {
     var filesVersion by mutableStateOf(0)
     var consoleLine by mutableStateOf("")
     var guideModule by mutableStateOf<String?>(null)
+    var scriptModule by mutableStateOf<String?>(null)
+    var scriptView by mutableStateOf(ScriptView.SCRIPT)
     var guideQuery by mutableStateOf("")
 
     var fontSize by mutableStateOf(14)
@@ -242,7 +263,7 @@ class CodeState {
         project = name
         filesVersion++
         val files = attempt(services) { services.workspace.files(name) }.orEmpty().filter { !it.directory }
-        (files.firstOrNull { it.path == "main.py" } ?: files.firstOrNull { it.path == Example.NOTEBOOK_FILE } ?: files.firstOrNull { it.extension == "py" })?.let { openFile(services, it.path) }
+        (files.firstOrNull { it.path == "main.py" } ?: files.firstOrNull { it.path == Example.NOTEBOOK_FILE } ?: files.firstOrNull { it.extension == "py" } ?: files.firstOrNull { it.extension == "js" })?.let { openFile(services, it.path) }
         view = if (active == null) CodeView.FILES else CodeView.EDITOR
         remember(preferences)
     }
@@ -280,6 +301,15 @@ class CodeState {
         attempt(services) { services.workspace.createFile(p, path, NotebookState.empty(p).toByteArray()) } ?: return
         filesVersion++
         openFile(services, path)
+    }
+
+    /** Adds a script that starts from [template] and opens it. */
+    fun newScript(services: CodeServices, name: String, template: ScriptTemplate): Boolean {
+        val p = project ?: return false
+        val path = attempt(services) { services.workspace.createFile(p, if (name.endsWith(".js")) name else "$name.js", template.program.toByteArray()) } ?: return false
+        filesVersion++
+        openFile(services, path)
+        return true
     }
 
     private fun document(services: CodeServices, project: String, path: String): Document {
@@ -348,6 +378,13 @@ class CodeState {
         val p = project ?: return
         for (d in tabs) save(services, d, snapshot = d.unsaved || d === active)
         active?.notebook?.let { return it.runSelected() }
+        // Uploading and starting on the Flipper are separate actions, each with its button.
+        if (active?.isScript == true) {
+            view = CodeView.FLIPPER
+            side = CodeView.FLIPPER
+            scriptView = ScriptView.SCRIPT
+            return
+        }
         val path = target(services) ?: return services.transfer.say(tr("Apri un file .py da eseguire", "Open a .py file to run"))
         val open = tabs.firstOrNull { it.path == path }
         val code = when (part) {

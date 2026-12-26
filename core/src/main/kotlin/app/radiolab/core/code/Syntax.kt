@@ -1,5 +1,7 @@
 package app.radiolab.core.code
 
+import app.radiolab.core.mjs.FlipperApi
+
 enum class TokenKind { PLAIN, KEYWORD, BUILTIN, STRING, NUMBER, COMMENT, DEFINITION, DECORATOR, OPERATOR, BRACKET }
 
 class Token(val start: Int, val end: Int, val kind: TokenKind)
@@ -175,7 +177,7 @@ object JavaScriptSyntax : Syntax() {
         "break", "case", "catch", "const", "continue", "default", "delete", "do", "else", "false", "finally", "for", "function", "if", "in",
         "instanceof", "let", "new", "null", "of", "return", "switch", "this", "throw", "true", "try", "typeof", "undefined", "var", "void", "while",
     )
-    override val builtins = setOf("print", "require", "delay", "die", "load", "ffi", "chr", "parseInt", "toString", "console", "Math", "JSON", "Object", "Uint8Array")
+    override val builtins: Set<String> by lazy { FlipperApi.globals.entries.mapTo(HashSet()) { it.name } }
     private const val COMMENT = 1
     private const val TEMPLATE = 2
 

@@ -25,4 +25,4 @@ use a radio, the Bluetooth of the phone.
 from . import archive, ble, devices, dsp, files, flipper, plot, protocols, signals, stats, subghz, widgets
 
 __all__ = ["archive", "ble", "devices", "dsp", "files", "flipper", "plot", "protocols", "signals", "stats", "subghz", "widgets"]
-__version__ = "2.2.0"
+__version__ = "2.3.0"

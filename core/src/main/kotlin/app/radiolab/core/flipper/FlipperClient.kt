@@ -1,6 +1,7 @@
 package app.radiolab.core.flipper
 
 import app.radiolab.core.ble.LinkException
+import app.radiolab.core.tr
 import java.security.MessageDigest
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -82,7 +83,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
             assembler.feed(piece)
         } catch (e: ProtoException) {
             // The next message cannot be found any more.
-            answers += FlipperException("The answer of the Flipper cannot be read: ${e.message}", "protocol")
+            answers += FlipperException(tr("La risposta del Flipper non si legge: ${e.message}", "The answer of the Flipper cannot be read: ${e.message}"), "protocol")
             return port.close()
         }
         for (m in messages) when {
@@ -102,7 +103,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
         } catch (e: ExecutionException) {
             throw e.cause ?: e
         } catch (_: RejectedExecutionException) {
-            throw LinkException(ended ?: "The connection is closed", LinkException.LOST)
+            throw LinkException(ended ?: tr("Il collegamento è chiuso", "The connection is closed"), LinkException.LOST)
         }
     }
 
@@ -113,7 +114,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds)
         while (true) {
             when (val a = answers.poll(end - System.nanoTime(), TimeUnit.NANOSECONDS)) {
-                null -> throw FlipperException("The Flipper does not answer", "timeout")
+                null -> throw FlipperException(tr("Il Flipper non risponde", "The Flipper does not answer"), "timeout")
                 is Exception -> {
                     if (ended != null) answers += a
                     throw a
@@ -126,7 +127,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     private fun checked(m: RpcMessage): RpcMessage {
         if (m.status == 0) return m
         val p = RpcProblem.of(m.status)
-        throw FlipperException(p?.message ?: "The Flipper answers with error ${m.status}", p?.code ?: "error", p)
+        throw FlipperException(p?.message ?: tr("Il Flipper risponde con l'errore ${m.status}", "The Flipper answers with error ${m.status}"), p?.code ?: "error", p)
     }
 
     /** Sends a request and gives every message of the answer to [each], until the last one. */
@@ -143,7 +144,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     private fun single(tag: Int, answer: Int, body: ProtoWriter = ProtoWriter(), seconds: Long = patienceSeconds): ProtoFields {
         var found: ProtoFields? = null
         request(tag, body, seconds) { if (it.tag == answer) found = it.fields }
-        return found ?: throw FlipperException("The Flipper gave an answer of another kind", "protocol")
+        return found ?: throw FlipperException(tr("Il Flipper ha dato una risposta di altro tipo", "The Flipper gave an answer of another kind"), "protocol")
     }
 
     private fun command(tag: Int, body: ProtoWriter = ProtoWriter()) = request(tag, body) {}
@@ -191,13 +192,13 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     /** A read cannot be interrupted: ending it through [progress] throws away what still arrives. */
     fun read(path: String, limit: Long = 64L shl 20, progress: Progress = Progress.NONE): ByteArray {
         val total = stat(path)?.size ?: throw problem(RpcProblem.MISSING)
-        if (total > limit) throw FlipperException("The file is larger than ${limit shr 20} MB", "too_large")
+        if (total > limit) throw FlipperException(tr("Il file supera ${limit shr 20} MB", "The file is larger than ${limit shr 20} MB"), "too_large")
         val out = java.io.ByteArrayOutputStream(total.toInt())
         request(RpcTag.READ, path(path)) { m ->
             m.fields.message(1)?.bytes(4)?.let { out.write(it, 0, it.size) }
             if (!progress.moved(out.size().toLong(), total)) throw cancelled()
         }
-        if (out.size().toLong() != total) throw FlipperException("Only ${out.size()} of $total bytes arrived", "damaged")
+        if (out.size().toLong() != total) throw FlipperException(tr("Sono arrivati solo ${out.size()} byte su $total", "Only ${out.size()} of $total bytes arrived"), "damaged")
         return out.toByteArray()
     }
 
@@ -212,7 +213,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
         try {
             send(part, data, progress)
             val found = md5(part)
-            if (!found.equals(md5(data), true)) throw FlipperException("The file arrived damaged: write it again", "damaged")
+            if (!found.equals(md5(data), true)) throw FlipperException(tr("Il file è arrivato danneggiato: scrivilo di nuovo", "The file arrived damaged: write it again"), "damaged")
             if (stat(path) != null) delete(path)
             rename(part, path)
         } catch (e: Exception) {
@@ -301,7 +302,7 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     private fun path(path: String) = ProtoWriter().text(1, path)
     private fun file(f: ProtoFields) = FlipperFile(f.text(2), f.int(1) == 1, f.number(3))
     private fun problem(p: RpcProblem) = FlipperException(p.message, p.code, p)
-    private fun cancelled() = FlipperException("The transfer was cancelled", "cancelled")
+    private fun cancelled() = FlipperException(tr("Trasferimento annullato", "The transfer was cancelled"), "cancelled")
 
     private fun checkName(path: String) {
         if (!path.startsWith("/") || path.any { it.code !in 32..126 }) throw problem(RpcProblem.BAD_NAME)

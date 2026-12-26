@@ -92,12 +92,13 @@ internal fun moment(millis: Long): String = DateFormat.getDateTimeInstance(DateF
 internal fun size(bytes: Long): String = when {
     bytes < 1000 -> "$bytes B"
     bytes < 1_000_000 -> String.format(I18n.locale, "%.1f kB", bytes / 1e3)
-    else -> String.format(I18n.locale, "%.1f MB", bytes / 1e6)
+    bytes < 1_000_000_000 -> String.format(I18n.locale, "%.1f MB", bytes / 1e6)
+    else -> String.format(I18n.locale, "%.1f GB", bytes / 1e9)
 }
 
 /** Menu opened by three dots. */
 @Composable
-private fun DotsMenu(label: String, vararg entries: Pair<String, () -> Unit>, icon: ImageVector = LabIcons.More) {
+internal fun DotsMenu(label: String, vararg entries: Pair<String, () -> Unit>, icon: ImageVector = LabIcons.More) {
     var open by remember { mutableStateOf(false) }
     Box {
         BarIcon(icon, label) { open = true }
@@ -117,7 +118,7 @@ internal fun ProjectList(state: CodeState) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Body(tr("Scrivi ed esegui programmi Python su questo telefono, anche senza rete. NumPy e la libreria radiolab sono già dentro.", "Write and run Python programs on this phone, even offline. NumPy and the radiolab library are built in."), dim = true)
+                Body(tr("Scrivi ed esegui programmi Python su questo telefono, anche senza rete. NumPy e la libreria radiolab sono già dentro. Oppure scrivi script JavaScript che girano sul Flipper.", "Write and run Python programs on this phone, even offline. NumPy and the radiolab library are built in. Or write JavaScript scripts that run on the Flipper."), dim = true)
                 WrapRow {
                     PrimaryButton(tr("Nuovo progetto", "New project")) { state.dialog = CodeDialog.NewProject }
                     SecondaryButton(tr("Importa uno ZIP", "Import a ZIP")) {
@@ -171,6 +172,7 @@ internal fun FilePanel(state: CodeState) {
                 DotsMenu(
                     tr("Nuovo", "New"),
                     tr("Nuovo notebook", "New notebook") to { state.newNotebook(services) },
+                    tr("Nuovo script per il Flipper", "New script for the Flipper") to { state.dialog = CodeDialog.NewScript },
                     tr("Nuovo file", "New file") to { state.dialog = CodeDialog.NewFile("") },
                     icon = LabIcons.Add,
                 )

@@ -14,6 +14,9 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// Simulated devices, shared with the tests that run on the phone.
+sourceSets { test { kotlin.srcDir("src/simulated/kotlin") } }
+
 dependencies {
     testImplementation(libs.junit)
 }

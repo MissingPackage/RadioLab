@@ -107,9 +107,9 @@ private fun Laboratory(state: CodeState) = BoxWithConstraints(Modifier.fillMaxSi
     val plots = LocalServices.current.code.python.outputs.collectAsState().value.size
     // The number tells that a program has drawn something while another view was open.
     val label = { v: CodeView -> if (v == CodeView.PLOTS && plots > 0) "${v.label} $plots" else v.label }
-    val views = if (state.active?.notebook != null) CodeView.ofNotebook else CodeView.entries
+    val views = CodeView.of(state.active)
     val view = state.view.takeIf { it in views } ?: CodeView.EDITOR
-    val side = state.side.takeIf { it in views } ?: CodeView.VARIABLES
+    val side = state.side.takeIf { it in views } ?: if (CodeView.FLIPPER in views) CodeView.FLIPPER else CodeView.VARIABLES
     Column(Modifier.fillMaxSize()) {
         CodeBar(state, wide)
         if (!wide) {
@@ -142,7 +142,8 @@ private fun View(state: CodeState, view: CodeView) {
         CodeView.OUTPUT -> ConsolePane(state)
         CodeView.PLOTS -> PlotsPane(state)
         CodeView.VARIABLES -> VariablesPane(state)
-        CodeView.GUIDE -> GuidePane(state)
+        CodeView.FLIPPER -> ScriptPane(state)
+        CodeView.GUIDE -> if (state.active?.isScript == true) ScriptGuide(state) else GuidePane(state)
     }
 }
 
@@ -179,7 +180,7 @@ private fun CodeBar(state: CodeState, wide: Boolean) {
             Text(targetLine(state, services, phase), style = MaterialTheme.typography.labelSmall, color = Lab.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         BarMenu(state, editing = state.active != null && (wide || state.view == CodeView.EDITOR))
-        RunButton(state, phase)
+        if (state.active?.isScript == true && phase != PythonPhase.RUNNING && phase != PythonPhase.STOPPING) { if (!wide) FlipperButton(state) } else RunButton(state, phase)
     }
 }
 
@@ -189,7 +190,17 @@ private fun targetLine(state: CodeState, services: CodeServices, phase: PythonPh
         PythonPhase.STARTING -> tr("Python si avvia $where…", "Python is starting $where…")
         PythonPhase.RUNNING -> tr("In esecuzione: ", "Running: ") + services.python.current.value
         PythonPhase.STOPPING -> tr("Arresto in corso…", "Stopping…")
-        else -> if (state.active?.notebook != null) tr("Esegui: la cella scelta, Python $where", "Run: the selected cell, Python $where") else state.target(services)?.let { tr("Esegui: $it, Python $where", "Run: $it, Python $where") } ?: tr("Nessun programma da eseguire", "No program to run")
+        else -> if (state.active?.isScript == true) tr("${state.active?.name}: gira sul Flipper", "${state.active?.name}: runs on the Flipper") else if (state.active?.notebook != null) tr("Esegui: la cella scelta, Python $where", "Run: the selected cell, Python $where") else state.target(services)?.let { tr("Esegui: $it, Python $where", "Run: $it, Python $where") } ?: tr("Nessun programma da eseguire", "No program to run")
+    }
+}
+
+/** Opens the pane of the actions on the Flipper: it does not run anything by itself. */
+@Composable
+private fun FlipperButton(state: CodeState) {
+    val services = LocalServices.current.code
+    if (state.view != CodeView.FLIPPER) TextKey(tr("Al Flipper", "To the Flipper"), tr("Carica ed esegui sul Flipper", "Upload and run on the Flipper")) {
+        state.active?.handle?.hideKeyboard()
+        state.run(services)
     }
 }
 
@@ -291,6 +302,7 @@ private fun EditorPane(state: CodeState) {
             )
         }
         key(doc) { services.editor.Editor(doc, options, Modifier.weight(1f).fillMaxWidth()) }
+        if (doc.isScript) ScriptStrip(state, doc)
         if (LocalKeyboardVisible.current) SymbolBar(doc)
     }
 }

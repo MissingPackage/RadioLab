@@ -42,6 +42,7 @@ import app.radiolab.core.I18n
 import app.radiolab.core.Language
 import app.radiolab.core.code.Workspace
 import app.radiolab.core.devices.DeviceFunctions
+import app.radiolab.core.flipper.FlipperHub
 import app.radiolab.core.tr
 import app.radiolab.data.AndroidFiles
 import app.radiolab.data.AndroidPreferences
@@ -63,6 +64,7 @@ import app.radiolab.ui.code.LocalKeyboardVisible
 import app.radiolab.ui.code.PythonLab
 import app.radiolab.ui.devices.AppArchive
 import app.radiolab.ui.devices.ProgramGate
+import app.radiolab.ui.flipper.FlipperDesk
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.RadioLabTheme
 import java.io.File
@@ -90,9 +92,10 @@ class RadioLabApplication : Application() {
     private val experiments by lazy { RoomExperiments(dao, scope, files::say) }
     private val labRadio by lazy { AndroidLabRadio(this, radio, scanner, registry) }
     private val gate = ProgramGate()
-    private val devices by lazy { DeviceFunctions(labRadio, gate, AppArchive(experiments, sessions, registry)) }
+    private val flippers by lazy { FlipperHub(labRadio) }
+    private val devices by lazy { DeviceFunctions(labRadio, gate, AppArchive(experiments, sessions, registry), flippers) }
     val services by lazy {
-        Services(scanner, LinkGattClient(labRadio), AndroidPeripheral(this, radio), experiments, files, registry, sessions, preferences, code, gate)
+        Services(scanner, LinkGattClient(labRadio), AndroidPeripheral(this, radio), experiments, files, registry, sessions, preferences, code, gate, FlipperDesk(labRadio, flippers, gate, preferences))
     }
 
     override fun onCreate() {
@@ -162,6 +165,16 @@ class MainActivity : ComponentActivity(), Radio.Host {
         // .sub files have no MIME type of their own: accept anything, then check the content.
         app.files.open = { picker { openFile.launch(arrayOf("*/*")) } }
         app.radio.changed()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.services.flipper.visible(true)
+    }
+
+    override fun onStop() {
+        app.services.flipper.visible(false)
+        super.onStop()
     }
 
     /** Android may end the app at any moment from here on. */

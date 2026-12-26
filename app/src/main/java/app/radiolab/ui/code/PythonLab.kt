@@ -129,7 +129,7 @@ class PythonLab(connector: PythonConnector, library: AppLibrary, internal val sc
         synchronized(text) {
             nextCell = null
             project = folder
-            title = if (mode == RunMode.CONSOLE) tr("console", "console") else path
+            title = if (mode == RunMode.CONSOLE) "console" else path
             current.value = title
             when (mode) {
                 RunMode.CELL -> Unit

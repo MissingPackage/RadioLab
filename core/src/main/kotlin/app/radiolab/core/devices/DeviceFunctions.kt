@@ -51,6 +51,7 @@ class DeviceFunctions(
         val allowed = HashSet<String>()
     }
 
+    private val finder = DeviceFinder(radio)
     private val numbers = AtomicInteger()
     private val asking = AtomicInteger()
     @Volatile private var opened = Opened()
@@ -83,7 +84,7 @@ class DeviceFunctions(
         return when (name) {
             "devices.list" -> Answer(radio.own.map { mapOf("name" to it.alias, "flipper" to it.flipper, "addresses" to it.addresses) })
             "ble.heard" -> Answer(radio.heard.map(::sight))
-            "ble.find" -> find(a.text("name").orEmpty(), a.number("wait") ?: 10.0).let { Answer(mapOf("name" to it.name, "addresses" to it.addresses, "own" to (it.own != null))) }
+            "ble.find" -> finder.find(a.text("name").orEmpty(), a.number("wait") ?: 10.0).let { Answer(mapOf("name" to it.name, "addresses" to it.addresses, "own" to (it.own != null))) }
             "ble.select" -> Answer(choose(a.flag("flipper")))
             "ble.listen" -> Answer(listen(o, a["addresses"] as? List<*>))
             "ble.next" -> next(o, a)
@@ -167,52 +168,7 @@ class DeviceFunctions(
     private fun choose(flippersOnly: Boolean): Map<String, Any?> {
         // The list on the screen fills up while the phone listens.
         val address = radio.listen({}, {}).use { ask { gate.choose(flippersOnly) } } ?: throw RefusedException("No device was chosen", "not_allowed")
-        return mapOf("name" to nameOf(address), "address" to address)
-    }
-
-    // Finding devices
-
-    private class Target(val name: String, val addresses: List<String>, val own: OwnDevice?)
-
-    private fun nameOf(address: String): String =
-        radio.own.firstOrNull { address in it.addresses }?.alias ?: radio.heard.firstOrNull { it.address == address }?.name ?: address
-
-    private fun known(name: String): Target? {
-        val wanted = name.trim()
-        if (ADDRESS.matches(wanted)) {
-            val address = wanted.uppercase()
-            val own = radio.own.firstOrNull { address in it.addresses }
-            return Target(own?.alias ?: nameOf(address), listOf(address), own)
-        }
-        radio.own.firstOrNull { it.alias.equals(wanted, true) }?.let { return Target(it.alias, it.addresses, it) }
-        val now = System.currentTimeMillis()
-        val same = radio.heard.filter { it.name.equals(wanted, true) }.sortedByDescending { it.timeMillis }
-        // A device that changes its random address leaves the old one behind, silent.
-        val live = same.filter { now - it.timeMillis < LIVE }.ifEmpty { same.take(1) }
-        if (live.size > 1) throw RefusedException("Several devices are called \"$wanted\": use one of the addresses ${live.joinToString { it.address }}", "ambiguous")
-        return live.firstOrNull()?.let { d -> Target(d.name ?: d.address, listOf(d.address), radio.own.firstOrNull { d.address in it.addresses }) }
-    }
-
-    /** The device with this name or address; waits until it is heard, if its name is not known yet. */
-    private fun find(name: String, waitSeconds: Double): Target {
-        if (name.isBlank()) throw RefusedException("The name of a device is needed", "bad_argument")
-        return known(name) ?: listening(waitSeconds) { known(name) }
-            ?: throw RefusedException("No device called \"$name\" was heard in ${waitSeconds.toInt()} seconds", LinkException.NOT_FOUND)
-    }
-
-    private fun <T : Any> listening(seconds: Double, found: () -> T?): T? {
-        val s = RecordStream(1000)
-        s.owns(radio.listen({ s.offer(null) }, s::end))
-        try {
-            val limit = System.nanoTime() + (seconds * 1e9).toLong()
-            while (System.nanoTime() < limit) {
-                found()?.let { return it }
-                s.next(1000, 200).ended?.let { throw LinkException("Listening stopped: $it", LinkException.NOT_READY) }
-            }
-            return found()
-        } finally {
-            s.end("closed")
-        }
+        return mapOf("name" to finder.nameOf(address), "address" to address)
     }
 
     private fun sight(p: Advertisement): Map<String, Any?> {
@@ -248,8 +204,8 @@ class DeviceFunctions(
 
     private fun connect(o: Opened, a: Map<String, Any?>): Map<String, Any?> {
         val wait = a.number("timeout") ?: 20.0
-        val t = find(a.text("name").orEmpty(), wait)
-        val address = present(t, wait)
+        val t = finder.find(a.text("name").orEmpty(), wait)
+        val address = finder.present(t, wait)
         if (t.own == null) allow(o, AccessKind.CONNECT, t.name, address, "")
         val c = radio.connect(address, a.flag("pair"), wait.toInt().coerceAtLeast(5))
         val id = numbers.incrementAndGet()
@@ -264,14 +220,6 @@ class DeviceFunctions(
                 )
             },
         )
-    }
-
-    /** Which address the device is using now: a Flipper has one for each way of transmitting. */
-    private fun present(t: Target, waitSeconds: Double): String {
-        fun live() = radio.heard.filter { it.address in t.addresses && System.currentTimeMillis() - it.timeMillis < LIVE }.sortedWith(compareBy({ !it.connectable }, { -it.timeMillis })).firstOrNull()
-        val p = live() ?: listening(waitSeconds) { live() }
-            ?: throw LinkException("${t.name} was not heard in ${waitSeconds.toInt()} seconds: is it on, near, and not connected to something else?", LinkException.NOT_FOUND)
-        return p.address
     }
 
     private fun link(o: Opened, a: Map<String, Any?>): Link =
@@ -307,8 +255,8 @@ class DeviceFunctions(
         val name = a.text("name") ?: radio.own.filter { it.flipper }.let { own ->
             own.singleOrNull()?.alias ?: choose(flippersOnly = true)["address"].toString()
         }
-        val t = find(name, wait)
-        val address = t.addresses.firstOrNull(hub::isOpen) ?: present(t, wait)
+        val t = finder.find(name, wait)
+        val address = t.addresses.firstOrNull(hub::isOpen) ?: finder.present(t, wait)
         if (t.own == null) allow(o, AccessKind.CONNECT, t.name, address, "")
         val id = numbers.incrementAndGet()
         val owner = Any()
@@ -362,11 +310,4 @@ class DeviceFunctions(
         "id" to d.id, "kind" to d.kind, "title" to d.title, "summary" to d.summary, "time" to d.createdMillis / 1000.0, "measured" to d.measured,
         "parameters" to d.parameters, "csv" to d.csv,
     )
-
-    private companion object {
-        val ADDRESS = Regex("([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
-
-        /** A device heard less than this many milliseconds ago is taken as present. */
-        const val LIVE = 15_000L
-    }
 }

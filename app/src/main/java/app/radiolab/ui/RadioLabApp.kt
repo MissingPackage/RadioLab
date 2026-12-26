@@ -75,7 +75,7 @@ enum class Place(label: Tr, title: Tr, val icon: ImageVector) {
     SIGNALS(Tr("Segnali", "Signals"), Tr("Segnali e DSP", "Signals and DSP"), LabIcons.Signals),
     SUB_GHZ(Tr("Sub-GHz"), Tr("Laboratorio Sub-GHz", "Sub-GHz lab"), LabIcons.SubGhz),
     STATS(Tr("Statistica", "Statistics"), Tr("Esperimenti statistici", "Statistical experiments"), LabIcons.Stats),
-    CODE(Tr("Codice", "Code"), Tr("Programmi Python", "Python programs"), LabIcons.Code);
+    CODE(Tr("Codice", "Code"), Tr("Programmi", "Programs"), LabIcons.Code);
 
     val label: String by label
     val title: String by title

@@ -2,6 +2,7 @@ package app.radiolab.core.code
 
 import app.radiolab.core.I18n
 import app.radiolab.core.Tr
+import app.radiolab.core.mjs.ScriptTemplate
 import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.notebook.PercentFile
 import app.radiolab.core.tr
@@ -17,7 +18,8 @@ enum class Example(title: Tr, description: Tr) {
     SUBGHZ(Tr("Impulsi Sub-GHz", "Sub-GHz pulses"), Tr("Istogrammi, gruppi di durate e decodifica di un protocollo didattico.", "Histograms, groups of durations and decoding of a teaching protocol.")),
     BTHOME(Tr("Pacchetto BTHome", "BTHome packet"), Tr("Un annuncio BLE letto byte per byte.", "A BLE advertisement read byte by byte.")),
     BLE_LIVE(Tr("RSSI dal vivo", "Live RSSI"), Tr("Ascolta un dispositivo Bluetooth vicino, lo disegna mentre arriva e salva la misura.", "Listens to a nearby Bluetooth device, plots it as it arrives and saves the measurement.")),
-    FLIPPER(Tr("Il mio Flipper", "My Flipper"), Tr("Firmware, batteria, file e tempi di risposta del Flipper, via Bluetooth.", "Firmware, battery, files and response times of the Flipper, over Bluetooth."));
+    FLIPPER(Tr("Il mio Flipper", "My Flipper"), Tr("Firmware, batteria, file e tempi di risposta del Flipper, via Bluetooth.", "Firmware, battery, files and response times of the Flipper, over Bluetooth.")),
+    SCRIPT(Tr("Script per il Flipper", "Script for the Flipper"), Tr("Un programma JavaScript che gira sul Flipper: si scrive qui, si carica e si avvia via Bluetooth.", "A JavaScript program that runs on the Flipper: written here, uploaded and started over Bluetooth."));
 
     val title: String by title
     val description: String by description
@@ -26,10 +28,13 @@ enum class Example(title: Tr, description: Tr) {
     val needsDevice: Boolean get() = this == BLE_LIVE || this == FLIPPER
 
     val program: String
-        get() = Example::class.java.getResourceAsStream("/app/radiolab/core/examples/${name.lowercase()}.${I18n.language.code}.py")!!.use { it.reader().readText() }
+        get() = if (this == SCRIPT) ScriptTemplate.HELLO.program else Example::class.java.getResourceAsStream("/app/radiolab/core/examples/${name.lowercase()}.${I18n.language.code}.py")!!.use { it.reader().readText() }
 
     /** Files of a new project called [project]. */
-    fun files(project: String): Map<String, String> = mapOf(
+    fun files(project: String): Map<String, String> = if (this == SCRIPT) mapOf(
+        SCRIPT_FILE to program,
+        "README.md" to "# $project\n\n$description\n\n" + tr("- `$SCRIPT_FILE`: lo script, da caricare sul Flipper\n", "- `$SCRIPT_FILE`: the script, to be uploaded to the Flipper\n"),
+    ) else mapOf(
         if (this == NOTEBOOK) NOTEBOOK_FILE to NotebookFile.write(PercentFile.read(program)) else "main.py" to program,
         "config.json" to "{\n  \"seed\": 42\n}\n",
         "README.md" to "# $project\n\n" + (if (this == NEW) "" else "$description\n\n") + tr(
@@ -40,5 +45,6 @@ enum class Example(title: Tr, description: Tr) {
 
     companion object {
         const val NOTEBOOK_FILE = "main.ipynb"
+        const val SCRIPT_FILE = "main.js"
     }
 }

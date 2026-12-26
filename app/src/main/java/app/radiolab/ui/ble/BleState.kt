@@ -14,7 +14,7 @@ import app.radiolab.core.gatt.VirtualDevices
 import app.radiolab.ui.AdvertiseOptions
 
 enum class BleTool(label: Tr) {
-    SCANNER(Tr("Scanner")), PACKETS(Tr("Pacchetti", "Packets")), EXPERIMENTS(Tr("Esperimenti", "Experiments")), PERIPHERAL(Tr("Periferica virtuale", "Virtual peripheral")), GUIDE(Tr("Guida e limiti", "Guide and limits"));
+    SCANNER(Tr("Scanner")), PACKETS(Tr("Pacchetti", "Packets")), EXPERIMENTS(Tr("Esperimenti", "Experiments")), FLIPPER(Tr("Flipper")), PERIPHERAL(Tr("Periferica virtuale", "Virtual peripheral")), GUIDE(Tr("Guida e limiti", "Guide and limits"));
 
     val label: String by label
 }

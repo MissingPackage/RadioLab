@@ -15,6 +15,7 @@ import app.radiolab.ui.components.Body
 import app.radiolab.ui.components.Note
 import app.radiolab.ui.components.Panel
 import app.radiolab.ui.components.ToolTabs
+import app.radiolab.ui.flipper.FlipperTool
 
 @Composable
 fun BleScreen(state: BleState) {
@@ -24,6 +25,7 @@ fun BleScreen(state: BleState) {
             BleTool.SCANNER -> ScannerTool(state)
             BleTool.PACKETS -> PacketsTool(state)
             BleTool.EXPERIMENTS -> ExperimentTool(state)
+            BleTool.FLIPPER -> FlipperTool()
             BleTool.PERIPHERAL -> PeripheralTool(state)
             BleTool.GUIDE -> Guide()
         }

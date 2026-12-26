@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.radiolab.core.code.Example
+import app.radiolab.core.mjs.ScriptTemplate
 import app.radiolab.core.tr
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.components.ChipChoice
@@ -88,6 +89,8 @@ internal fun CodeDialogs(state: CodeState, dialog: CodeDialog) {
             }
         }
 
+        CodeDialog.NewScript -> NewScript(state)
+
         is CodeDialog.RenameFile -> AskName(tr("Rinomina", "Rename"), tr("Nome", "Name"), dialog.path.substringAfterLast('/'), tr("Rinomina", "Rename"), ::close) { name ->
             state.saveAll(services)
             state.attempt(services) { services.workspace.renameFile(project, dialog.path, name) }?.let {
@@ -121,16 +124,35 @@ private fun NewProject(state: CodeState) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             LabField(tr("Nome", "Name"), name, mono = false) { written = it }
             Text(tr("Punto di partenza", "Starting point"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
-            for (e in Example.entries) Row(Modifier.fillMaxWidth().selectable(e == example, role = Role.RadioButton) { example = e }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(e == example, null, Modifier.padding(horizontal = 6.dp))
-                Column(Modifier.padding(start = 6.dp)) {
-                    Text(e.title, style = MaterialTheme.typography.bodyMedium)
-                    Small(e.description)
-                }
-            }
+            for (e in Example.entries) Option(e == example, e.title, e.description) { example = e }
         }
     }
 }
+
+@Composable
+private fun NewScript(state: CodeState) {
+    val services = LocalServices.current.code
+    var template by remember { mutableStateOf(ScriptTemplate.HELLO) }
+    var written by remember { mutableStateOf<String?>(null) }
+    val name = written ?: "${template.name.lowercase()}.js"
+    Ask(tr("Nuovo script per il Flipper", "New script for the Flipper"), tr("Crea", "Create"), { state.dialog = null }, name.isNotBlank(), onConfirm = { if (state.newScript(services, name.trim(), template)) state.dialog = null }) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            LabField(tr("Nome", "Name"), name, mono = false) { written = it }
+            Text(tr("Punto di partenza", "Starting point"), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall)
+            for (t in ScriptTemplate.entries) Option(t == template, t.title, t.description) { template = t }
+        }
+    }
+}
+
+@Composable
+private fun Option(selected: Boolean, title: String, description: String, onSelect: () -> Unit) =
+    Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected, null, Modifier.padding(horizontal = 6.dp))
+        Column(Modifier.padding(start = 6.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Small(description)
+        }
+    }
 
 @Composable
 private fun History(state: CodeState, d: Document) {

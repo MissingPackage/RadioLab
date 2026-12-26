@@ -67,7 +67,7 @@ internal fun GuidePane(state: CodeState) {
 }
 
 @Composable
-private fun ModuleRow(name: String, text: String, mono: Boolean = true, onClick: () -> Unit) = Column(
+internal fun ModuleRow(name: String, text: String, mono: Boolean = true, onClick: () -> Unit) = Column(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Panel).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(3.dp),
 ) {

@@ -1,6 +1,6 @@
 # RadioLab
 
-A programmable radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, with Python on the phone. Designed for studying alongside a Flipper Zero. It works offline, with no account and no root, on ordinary phones and on foldables.
+A programmable radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, with Python on the phone and JavaScript on the Flipper Zero. Designed for studying alongside a Flipper Zero. It works offline, with no account and no root, on ordinary phones and on foldables.
 
 The app and its course are in English and Italian: the language follows the phone and can be changed in the **Limits** page.
 
@@ -13,11 +13,11 @@ The app and its course are in English and Italian: the language follows the phon
 | Section | What it does |
 |---|---|
 | **Course** | 18 lessons in 4 chapters. Each has an intuitive explanation, the maths, an interactive plot, a practical experiment, expected observations, exercises with numeric checking, and solutions. |
-| **BLE** | Scanning with search, sorting and per-device statistics, advertising metadata, a registry of your own devices, comparison of operating modes, packets explained byte by byte, diff between consecutive packets, GATT exploration, virtual peripheral (advertising and GATT server). |
+| **BLE** | Scanning with search, sorting and per-device statistics, advertising metadata, a registry of your own devices, comparison of operating modes, packets explained byte by byte, diff between consecutive packets, GATT exploration, display and files of your Flipper, virtual peripheral (advertising and GATT server). |
 | **Signals** | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
 | **Sub-GHz** | Imports Flipper RAW `.sub` files and studies durations, histograms, clusters, jitter and autocorrelation. Documented synthetic protocols with a virtual transmitter and receiver. |
 | **Statistics** | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
-| **Code** | Python projects and notebooks with an editor, a console, interactive plots, sliders and a searchable guide. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
+| **Code** | Python projects and notebooks with an editor, a console, interactive plots, sliders and a searchable guide, and scripts for the Flipper Zero. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
 | **Archive** | Experiments saved on the phone, exportable to CSV and JSON. |
 
 Recognised BLE formats: unencrypted BTHome V1 and V2, Eddystone TLM, iBeacon and ATC1441.
@@ -84,6 +84,24 @@ with flipper.connect("My Flipper") as device:
 This part follows the sources of the firmware and is tested with simulated devices. It has not been tried on a real Flipper yet.
 
 Programs run in a process of their own, so an endless loop or a crash does not take the app down. That is not a security barrier: a program can do whatever the app can do. Run only code you trust.
+
+## Scripts for the Flipper
+
+The Flipper runs small JavaScript programs by itself. In **Code** create a project from *Script for the Flipper*, or add a script to any project:
+
+```js
+let notify = require("notification");
+let flipper = require("flipper");
+
+print("Hello from", flipper.getName());
+notify.blink("green", "long");
+```
+
+The interpreter of the Flipper, mJS, knows only a part of JavaScript: no `==`, no arrow functions, no `Math`, no `JSON`. The app checks the script while you write and explains what to use instead.
+
+The **Flipper** tab has three separate buttons: save on the phone, upload to the Flipper, run on the Flipper. Below them is the display of the Flipper, live, with its keys. A script cannot send its output to the phone and the Flipper does not say how it ended, so the app never claims that it worked: look at the display, or copy the files the script has written. The same display and the files are also in **BLE → Flipper**.
+
+This too follows the sources of the firmware and is tested with a simulated Flipper only.
 
 ## Installing
 
@@ -159,7 +177,7 @@ RadioLab is a teaching tool. Use it with your own or lab devices, documented pro
 
 - [BLE Beacon for Flipper Zero](https://github.com/steanlab/BLE-Beacon), used as the reference to verify the parsers.
 - Public specifications of BTHome, Eddystone and iBeacon.
-- [Flipper Zero firmware](https://github.com/flipperdevices/flipperzero-firmware), for the service advertised in ordinary Bluetooth mode.
+- [Flipper Zero firmware](https://github.com/flipperdevices/flipperzero-firmware), for the service advertised in ordinary Bluetooth mode, the remote control protocol and the JavaScript modules. The descriptions in the app are its own.
 - Bluetooth company and service names from [bluetooth-numbers](https://github.com/koenvervloesem/bluetooth-numbers) and [bleak](https://github.com/hbldh/bleak), MIT licences in `licenses/`.
 - [Chaquopy](https://chaquo.com/chaquopy/) and [sora-editor](https://github.com/Rosemoe/sora-editor), which make Python and the editor possible, and the authors of the scientific libraries.
 
