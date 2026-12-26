@@ -1,0 +1,249 @@
+package app.radiolab.core.ble
+
+/** Origin of a value shown to the user. */
+enum class Origin(val label: String) {
+    MEASURED("misurato"),
+    SIMULATED("simulato"),
+    DECLARED("dichiarato"),
+}
+
+/** Run of bytes with a meaning of its own. [offset] is absolute within the packet. */
+class ByteField(
+    val offset: Int, val length: Int, val name: String, val value: String,
+    val explanation: String, val origin: Origin? = null,
+)
+
+class Measurement(
+    val name: String, val value: Double, val unit: String, val origin: Origin, val decimals: Int = 2,
+) {
+    val formatted: String
+        get() = String.format(java.util.Locale.ITALY, "%.${decimals}f", value) + if (unit.isEmpty()) "" else " $unit"
+}
+
+/** AD structure: length, type and data. [offset] points to the length byte. */
+class AdStructure(val offset: Int, val type: Int, val data: ByteArray) {
+    val dataOffset: Int get() = offset + 2
+    val typeName: String get() = AdTypes.name(type)
+}
+
+object AdTypes {
+    const val FLAGS = 0x01
+    const val SHORT_NAME = 0x08
+    const val COMPLETE_NAME = 0x09
+    const val TX_POWER = 0x0A
+    const val SERVICE_DATA_16 = 0x16
+    const val MANUFACTURER = 0xFF
+
+    fun name(type: Int): String = when (type) {
+        0x01 -> "Flags"
+        0x02 -> "UUID a 16 bit (elenco parziale)"
+        0x03 -> "UUID a 16 bit (elenco completo)"
+        0x04 -> "UUID a 32 bit (elenco parziale)"
+        0x05 -> "UUID a 32 bit (elenco completo)"
+        0x06 -> "UUID a 128 bit (elenco parziale)"
+        0x07 -> "UUID a 128 bit (elenco completo)"
+        0x08 -> "Nome abbreviato"
+        0x09 -> "Nome completo"
+        0x0A -> "Potenza di trasmissione"
+        0x12 -> "Intervallo di connessione consigliato"
+        0x14 -> "Servizi richiesti (16 bit)"
+        0x15 -> "Servizi richiesti (128 bit)"
+        0x16 -> "Dati di servizio (UUID a 16 bit)"
+        0x19 -> "Aspetto del dispositivo"
+        0x1A -> "Intervallo di advertising"
+        0x20 -> "Dati di servizio (UUID a 32 bit)"
+        0x21 -> "Dati di servizio (UUID a 128 bit)"
+        0x24 -> "URI"
+        0x2D -> "Broadcast Name"
+        0xFF -> "Dati del produttore"
+        else -> "Tipo 0x%02X".format(type)
+    }
+}
+
+object Bytes {
+    fun hex(b: Byte): String = "%02X".format(b.toInt() and 0xFF)
+    fun hex(data: ByteArray, separator: String = " "): String = data.joinToString(separator) { hex(it) }
+    fun binary(b: Byte): String = (b.toInt() and 0xFF).toString(2).padStart(8, '0')
+    fun binary(data: ByteArray): String = data.joinToString(" ") { binary(it) }
+    fun decimal(data: ByteArray): String = data.joinToString(" ") { (it.toInt() and 0xFF).toString() }
+
+    /** Reads a hexadecimal string, ignoring spaces and separators. Returns null if it is not valid. */
+    fun parseHex(text: String): ByteArray? {
+        val clean = text.replace("0x", "", ignoreCase = true).filterNot { it.isWhitespace() || it in ":-,;" }
+        if (clean.length % 2 != 0 || clean.any { it.digitToIntOrNull(16) == null }) return null
+        return ByteArray(clean.length / 2) { clean.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+    }
+
+    fun u8(d: ByteArray, i: Int): Int = d[i].toInt() and 0xFF
+    fun u16le(d: ByteArray, i: Int): Int = u8(d, i) or (u8(d, i + 1) shl 8)
+    fun u16be(d: ByteArray, i: Int): Int = (u8(d, i) shl 8) or u8(d, i + 1)
+    fun s16le(d: ByteArray, i: Int): Int = u16le(d, i).toShort().toInt()
+    fun s16be(d: ByteArray, i: Int): Int = u16be(d, i).toShort().toInt()
+    fun u32le(d: ByteArray, i: Int): Long = unsignedLe(d, i, 4)
+    fun u32be(d: ByteArray, i: Int): Long = (u16be(d, i).toLong() shl 16) or u16be(d, i + 2).toLong()
+
+    fun unsignedLe(d: ByteArray, i: Int, n: Int): Long {
+        var v = 0L
+        for (k in n - 1 downTo 0) v = (v shl 8) or u8(d, i + k).toLong()
+        return v
+    }
+
+    fun signedLe(d: ByteArray, i: Int, n: Int): Long {
+        val shift = 64 - 8 * n
+        return (unsignedLe(d, i, n) shl shift) shr shift
+    }
+
+    fun uuid(d: ByteArray, i: Int): String {
+        val h = hex(d.copyOfRange(i, i + 16), "")
+        return "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}"
+    }
+}
+
+class AdPacket(val raw: ByteArray, val structures: List<AdStructure>, val error: String?) {
+    val name: String?
+        get() = structures.firstOrNull { it.type == AdTypes.COMPLETE_NAME || it.type == AdTypes.SHORT_NAME }
+            ?.let { String(it.data, Charsets.UTF_8) }
+
+    /** Advertised service UUIDs, in full form. */
+    val serviceUuids: List<String>
+        get() = structures.flatMap { s ->
+            when (s.type) {
+                0x02, 0x03 -> (0 until s.data.size / 2).map { KnownUuids.full(Bytes.u16le(s.data, 2 * it)) }
+                0x06, 0x07 -> (0 until s.data.size / 16).map { i ->
+                    val h = Bytes.hex(s.data.copyOfRange(16 * i, 16 * i + 16).reversedArray(), "").lowercase()
+                    "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}"
+                }
+                else -> emptyList()
+            }
+        }
+
+    fun serviceData(uuid: Int): AdStructure? = structures.firstOrNull {
+        it.type == AdTypes.SERVICE_DATA_16 && it.data.size >= 2 && Bytes.u16le(it.data, 0) == uuid
+    }
+
+    fun manufacturerData(company: Int): AdStructure? = structures.firstOrNull {
+        it.type == AdTypes.MANUFACTURER && it.data.size >= 2 && Bytes.u16le(it.data, 0) == company
+    }
+}
+
+object AdParser {
+    /** Splits the packet into length–type–data structures. Trailing zero padding is ignored. */
+    fun parse(raw: ByteArray): AdPacket {
+        val out = ArrayList<AdStructure>()
+        var i = 0
+        var error: String? = null
+        while (i < raw.size) {
+            val length = Bytes.u8(raw, i)
+            if (length == 0) break
+            if (i + length >= raw.size) {
+                error = "La struttura al byte $i dichiara $length byte, ma ne restano ${raw.size - i - 1}."
+                break
+            }
+            out += AdStructure(i, Bytes.u8(raw, i + 1), raw.copyOfRange(i + 2, i + 1 + length))
+            i += length + 1
+        }
+        return AdPacket(raw, out, error)
+    }
+
+    /** Byte-by-byte explanation of generic structures; known formats refine it. */
+    fun describe(packet: AdPacket): List<ByteField> = packet.structures.flatMap { s ->
+        listOf(
+            ByteField(s.offset, 1, "Lunghezza", "${s.data.size + 1} byte", "Quanti byte seguono in questa struttura, compreso quello del tipo."),
+            ByteField(s.offset + 1, 1, "Tipo AD", s.typeName, "Dice come leggere i dati che seguono. I codici sono assegnati dal Bluetooth SIG."),
+        ) + dataField(s)
+    }
+
+    private fun dataField(s: AdStructure): List<ByteField> {
+        if (s.data.isEmpty()) return emptyList()
+        val o = s.dataOffset
+        return when (s.type) {
+            AdTypes.FLAGS -> {
+                val f = Bytes.u8(s.data, 0)
+                val names = listOf("LE Limited Discoverable", "LE General Discoverable", "BR/EDR non supportato", "LE e BR/EDR insieme (controller)", "LE e BR/EDR insieme (host)")
+                    .filterIndexed { i, _ -> (f shr i) and 1 == 1 }
+                listOf(ByteField(o, s.data.size, "Flags", "0x%02X".format(f), "Bit attivi: " + names.joinToString().ifEmpty { "nessuno" } + "."))
+            }
+            AdTypes.COMPLETE_NAME, AdTypes.SHORT_NAME ->
+                listOf(ByteField(o, s.data.size, "Nome", String(s.data, Charsets.UTF_8), "Nome del dispositivo in UTF-8, un byte per ogni carattere semplice."))
+            AdTypes.TX_POWER ->
+                listOf(ByteField(o, 1, "Potenza TX", "${s.data[0]} dBm", "Potenza dichiarata dal trasmettitore, intero con segno."))
+            0x02, 0x03 -> (0 until s.data.size / 2).map {
+                val u = Bytes.u16le(s.data, 2 * it)
+                ByteField(o + 2 * it, 2, "UUID servizio", "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), "UUID a 16 bit, byte meno significativo per primo.")
+            }
+            AdTypes.SERVICE_DATA_16 -> if (s.data.size < 2) emptyList() else {
+                val u = Bytes.u16le(s.data, 0)
+                listOfNotNull(
+                    ByteField(o, 2, "UUID servizio", "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), "Identifica chi ha definito il formato dei dati. Byte meno significativo per primo."),
+                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, "Dati di servizio", "${s.data.size - 2} byte", "Contenuto definito dal servizio.") else null,
+                )
+            }
+            AdTypes.MANUFACTURER -> if (s.data.size < 2) emptyList() else {
+                val c = Bytes.u16le(s.data, 0)
+                listOfNotNull(
+                    ByteField(o, 2, "ID azienda", "0x%04X %s".format(c, KnownUuids.company(c) ?: "").trim(), "Codice assegnato dal Bluetooth SIG, byte meno significativo per primo."),
+                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, "Dati proprietari", "${s.data.size - 2} byte", "Il formato è deciso dal produttore e spesso non è documentato.") else null,
+                )
+            }
+            else -> listOf(ByteField(o, s.data.size, s.typeName, Bytes.hex(s.data), "Contenuto grezzo."))
+        }
+    }
+}
+
+object KnownUuids {
+    fun short(uuid: Int): String? = when (uuid) {
+        0x1800 -> "Generic Access"
+        0x1801 -> "Generic Attribute"
+        0x180A -> "Device Information"
+        0x180D -> "Heart Rate"
+        0x180F -> "Battery"
+        0x1812 -> "HID"
+        0x181A -> "Environmental Sensing"
+        0x181C -> "User Data (usato da BTHome V1)"
+        0xFCD2 -> "BTHome V2"
+        0xFE95 -> "Xiaomi"
+        0xFEAA -> "Eddystone"
+        0xFD6F -> "Exposure Notification"
+        0xFEF3, 0xFE2C -> "Google"
+        0x2A00 -> "Device Name"
+        0x2A01 -> "Appearance"
+        0x2A04 -> "Connection Parameters"
+        0x2A05 -> "Service Changed"
+        0x2A19 -> "Battery Level"
+        0x2A24 -> "Model Number"
+        0x2A25 -> "Serial Number"
+        0x2A26 -> "Firmware Revision"
+        0x2A27 -> "Hardware Revision"
+        0x2A28 -> "Software Revision"
+        0x2A29 -> "Manufacturer Name"
+        0x2A6D -> "Pressure"
+        0x2A6E -> "Temperature"
+        0x2A6F -> "Humidity"
+        0x2901 -> "Characteristic User Description"
+        0x2902 -> "Client Characteristic Configuration (CCCD)"
+        else -> null
+    }
+
+    fun company(id: Int): String? = when (id) {
+        0x0006 -> "Microsoft"
+        0x004C -> "Apple"
+        0x0059 -> "Nordic Semiconductor"
+        0x0075 -> "Samsung"
+        0x00E0 -> "Google"
+        0x02E5 -> "Espressif"
+        0x1337 -> "OpenEPaperLink (non ufficiale)"
+        0xFFFF -> "Uso interno / prove"
+        else -> null
+    }
+
+    private const val BASE = "-0000-1000-8000-00805f9b34fb"
+
+    fun full(uuid: Int): String = "0000%04x".format(uuid) + BASE
+
+    /** Readable name of a 128-bit UUID, if it is a known one. */
+    fun describe(uuid: String): String? {
+        val u = uuid.lowercase()
+        if (u.length == 36 && u.endsWith(BASE) && u.startsWith("0000")) return short(u.substring(4, 8).toInt(16))
+        return null
+    }
+}

@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test the maths core and the parsers
+        run: ./gradlew :core:test
+      - name: Lesson tests, build and lint
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+      - name: Prepare the APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk RadioLab.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RadioLab
+          path: RadioLab.apk
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports
+          path: |
+            core/build/reports
+            app/build/reports
+
+  publish:
+    # The latest APK lives on the "apk" branch, always at the same address and outside the code history.
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: apk-branch
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: RadioLab
+          path: apk
+      - name: Update the apk branch
+        run: |
+          cd apk
+          sha256sum RadioLab.apk > RadioLab.apk.sha256
+          git init -q -b apk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -qm "APK from commit ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" apk
