@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Bundle
 import android.text.InputType
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -73,7 +74,14 @@ private class LabEditor(context: Context, private val document: Document, privat
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         setTextSize(options.fontSize.toFloat())
         isWordwrap = options.wrap
-        setEditorLanguage(LabLanguage(syntax) { options.localModules() })
+        setEditorLanguage(language())
+        if (options.fit) {
+            isLineNumberEnabled = false
+            isHighlightCurrentLine = false
+            isVerticalScrollBarEnabled = false
+            // Nothing below the last line: the height is that of the text.
+            verticalExtraSpaceFactor = 0f
+        }
 
         // The content carries the undo history: keeping it makes Undo work after changing file or layout.
         val kept = document.kept as? Content
@@ -86,6 +94,7 @@ private class LabEditor(context: Context, private val document: Document, privat
         subscribeAlways(ContentChangeEvent::class.java) {
             if (it.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) {
                 document.edited()
+                refit()
                 // The history is updated after this event.
                 post { history() }
             }
@@ -119,8 +128,37 @@ private class LabEditor(context: Context, private val document: Document, privat
         if (document.syntax !== syntax) {
             // The file was renamed.
             syntax = document.syntax
-            setEditorLanguage(LabLanguage(syntax) { options.localModules() })
+            setEditorLanguage(language())
         }
+        refit()
+    }
+
+    private fun language() = LabLanguage(syntax, { options.localModules() }) { options.before() }
+
+    // A cell of a notebook is as tall as its text
+
+    private fun textHeight() = rowHeight * (if (isWordwrap && width > 0) layout.rowCount.coerceAtLeast(lineCount) else lineCount)
+
+    private fun refit() {
+        // The rows are counted again after the event that reports the change.
+        if (options.fit) post { if (textHeight() != height) requestLayout() }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (options.fit && MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY) {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(textHeight().coerceAtLeast(suggestedMinimumHeight), heightMeasureSpec))
+        } else super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(w, h, oldWidth, oldHeight)
+        if (w != oldWidth) refit()
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // The page scrolls under the finger, except while a selection handle is dragged.
+        if (options.fit && eventHandler.hasAnyHeldHandle()) parent?.requestDisallowInterceptTouchEvent(true)
+        return super.dispatchTouchEvent(event)
     }
 
     fun close() {
@@ -170,6 +208,18 @@ private class LabEditor(context: Context, private val document: Document, privat
 
     override fun selection(): String = if (cursor.isSelected) text.substring(cursor.left, cursor.right) else ""
     override fun cursorLine() = cursor.leftLine
+    override fun cursorColumn() = cursor.leftColumn
+
+    override fun caret(): Pair<Float, Float> {
+        // Bottom of the row of the cursor.
+        val y = getCharOffsetY(cursor.leftLine.coerceAtMost(lineCount - 1), cursor.leftColumn)
+        return (y - rowHeight) to y
+    }
+
+    override fun focus() {
+        requestFocus()
+        showSoftInput()
+    }
 
     override fun goTo(line: Int) = setSelection(line.coerceIn(0, text.lineCount - 1), 0)
 
@@ -212,7 +262,7 @@ private class LabEditor(context: Context, private val document: Document, privat
     override fun hideKeyboard() = hideSoftInput()
 }
 
-private class LabLanguage(private val syntax: Syntax?, private val localModules: () -> List<String>) : EmptyLanguage() {
+private class LabLanguage(private val syntax: Syntax?, private val localModules: () -> List<String>, private val programBefore: () -> String) : EmptyLanguage() {
     private val colours = Colours(syntax)
     private val pairs = SymbolPairMatch().apply {
         for ((open, close) in listOf('(' to ")", '[' to "]", '{' to "}")) putPair(open, SymbolPairMatch.SymbolPair(open.toString(), close))
@@ -231,7 +281,7 @@ private class LabLanguage(private val syntax: Syntax?, private val localModules:
 
     override fun requireAutoComplete(content: ContentReference, position: CharPosition, publisher: CompletionPublisher, extraArguments: Bundle) {
         if (syntax !== PythonSyntax) return
-        val text = StringBuilder()
+        val text = StringBuilder(programBefore()).append('\n')
         for (i in 0 until content.lineCount) text.append(content.getLine(i)).append('\n')
         val before = content.getLine(position.line).take(position.column)
         for (s in Completion.suggest(text.toString(), before, localModules())) {

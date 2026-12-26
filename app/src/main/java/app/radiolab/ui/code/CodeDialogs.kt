@@ -32,6 +32,7 @@ import app.radiolab.ui.components.IntSlider
 import app.radiolab.ui.components.LabField
 import app.radiolab.ui.components.LabSwitch
 import app.radiolab.ui.components.Small
+import app.radiolab.ui.notebook.NotebookState
 import app.radiolab.ui.theme.Lab
 
 @Composable
@@ -80,7 +81,7 @@ internal fun CodeDialogs(state: CodeState, dialog: CodeDialog) {
             tr("Per esempio analisi.py. Con una barra crei anche la cartella: lib/filtri.py.", "For example analysis.py. A slash also creates the folder: lib/filters.py."),
         ) { name ->
             val path = (if (dialog.folder.isEmpty()) "" else dialog.folder + "/") + name + if ('.' in name.substringAfterLast('/')) "" else ".py"
-            state.attempt(services) { services.workspace.createFile(project, path) }?.let {
+            state.attempt(services) { services.workspace.createFile(project, path, if (path.endsWith(".ipynb")) NotebookState.empty(path.substringAfterLast('/').removeSuffix(".ipynb")).toByteArray() else ByteArray(0)) }?.let {
                 state.filesVersion++
                 state.openFile(services, it)
                 close()

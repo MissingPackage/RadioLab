@@ -55,10 +55,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.radiolab.core.code.Cells
+import app.radiolab.core.notebook.PercentFile
 import app.radiolab.core.python.PythonPhase
 import app.radiolab.core.tr
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.components.ToolTabs
+import app.radiolab.ui.notebook.NotebookPane
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LabIcons
 import app.radiolab.ui.theme.LocalMono
@@ -105,11 +107,14 @@ private fun Laboratory(state: CodeState) = BoxWithConstraints(Modifier.fillMaxSi
     val plots = LocalServices.current.code.python.outputs.collectAsState().value.size
     // The number tells that a program has drawn something while another view was open.
     val label = { v: CodeView -> if (v == CodeView.PLOTS && plots > 0) "${v.label} $plots" else v.label }
+    val views = if (state.active?.notebook != null) CodeView.ofNotebook else CodeView.entries
+    val view = state.view.takeIf { it in views } ?: CodeView.EDITOR
+    val side = state.side.takeIf { it in views } ?: CodeView.VARIABLES
     Column(Modifier.fillMaxSize()) {
         CodeBar(state, wide)
         if (!wide) {
-            if (!typing) ToolTabs(CodeView.entries, state.view, label) { state.view = it }
-            Box(Modifier.weight(1f).fillMaxWidth()) { View(state, state.view) }
+            if (!typing) ToolTabs(views, view, label) { state.view = it }
+            Box(Modifier.weight(1f).fillMaxWidth()) { View(state, view) }
             return@Column
         }
         Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -121,8 +126,8 @@ private fun Laboratory(state: CodeState) = BoxWithConstraints(Modifier.fillMaxSi
                 Box(Modifier.weight(state.split).fillMaxHeight()) { EditorPane(state) }
                 Divider(state, (total - if (state.explorer) 200.dp else 0.dp).value)
                 Column(Modifier.weight(1 - state.split).fillMaxHeight()) {
-                    ToolTabs(CodeView.entries.filter { it != CodeView.FILES && it != CodeView.EDITOR }, state.side, label) { state.side = it }
-                    Box(Modifier.weight(1f)) { View(state, state.side) }
+                    ToolTabs(views.filter { it != CodeView.FILES && it != CodeView.EDITOR }, side, label) { state.side = it }
+                    Box(Modifier.weight(1f)) { View(state, side) }
                 }
             }
         }
@@ -184,7 +189,7 @@ private fun targetLine(state: CodeState, services: CodeServices, phase: PythonPh
         PythonPhase.STARTING -> tr("Python si avvia $where…", "Python is starting $where…")
         PythonPhase.RUNNING -> tr("In esecuzione: ", "Running: ") + services.python.current.value
         PythonPhase.STOPPING -> tr("Arresto in corso…", "Stopping…")
-        else -> state.target(services)?.let { tr("Esegui: $it, Python $where", "Run: $it, Python $where") } ?: tr("Nessun programma da eseguire", "No program to run")
+        else -> if (state.active?.notebook != null) tr("Esegui: la cella scelta, Python $where", "Run: the selected cell, Python $where") else state.target(services)?.let { tr("Esegui: $it, Python $where", "Run: $it, Python $where") } ?: tr("Nessun programma da eseguire", "No program to run")
     }
 }
 
@@ -196,7 +201,7 @@ private fun RunButton(state: CodeState, phase: PythonPhase) {
     val enabled = phase != PythonPhase.STOPPING && phase != PythonPhase.STARTING
     Row(
         Modifier.padding(start = 4.dp, end = 6.dp).height(44.dp).clip(RoundedCornerShape(8.dp)).background((if (running) Lab.Critical else Lab.AmberText).copy(alpha = if (enabled) 1f else 0.4f))
-            .clickable(enabled, role = Role.Button) { if (running) services.python.stop() else state.run(services) }.padding(horizontal = 12.dp),
+            .clickable(enabled, role = Role.Button) { if (running) state.active?.notebook?.takeIf { it.running }?.stop() ?: services.python.stop() else state.run(services) }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(if (running) LabIcons.Stop else LabIcons.Run, null, Modifier.size(18.dp), tint = Color(0xFF2A1800))
@@ -214,7 +219,24 @@ private fun BarMenu(state: CodeState, editing: Boolean) {
         DropdownMenu(open, { open = false }) {
             @Composable fun entry(label: String, enabled: Boolean = true, action: () -> Unit) =
                 DropdownMenuItem({ Text(label, style = MaterialTheme.typography.bodyMedium) }, { open = false; action() }, enabled = enabled)
-            if (doc != null) {
+            val notebook = doc?.notebook
+            if (notebook != null) {
+                val idle = !notebook.running
+                entry(tr("Esegui tutte le celle", "Run all cells"), idle) { notebook.runAll() }
+                entry(tr("Dimentica le variabili", "Forget the variables"), idle) { notebook.restart() }
+                entry(tr("Ricomincia ed esegui tutto", "Start afresh and run all"), idle) { notebook.restartAndRunAll() }
+                entry(tr("Cancella tutti i risultati", "Clear all results"), idle) { notebook.clearResults() }
+                entry(tr("Esporta il notebook (.ipynb)", "Export the notebook (.ipynb)")) {
+                    state.save(services, doc, snapshot = true)
+                    val text = notebook.write()
+                    services.transfer.save(doc.name, "application/x-ipynb+json") { it.write(text.toByteArray()) }
+                }
+                entry(tr("Esporta come programma (.py)", "Export as a program (.py)")) {
+                    val text = PercentFile.write(notebook.contents())
+                    services.transfer.save(doc.name.removeSuffix(".ipynb") + ".py", "text/x-python") { it.write(text.toByteArray()) }
+                }
+                entry(tr("Versioni precedenti", "Earlier versions")) { state.dialog = CodeDialog.History(doc) }
+            } else if (doc != null) {
                 if (editing) entry(tr("Cerca e sostituisci", "Find and replace")) { state.searching = true }
                 if (editing && doc.isPython) {
                     entry(tr("Esegui la selezione", "Run the selection"), doc.hasSelection) { state.run(services, CodeState.Part.SELECTION) }
@@ -249,6 +271,10 @@ private fun EditorPane(state: CodeState) {
             }
             return@Column
         }
+        doc.notebook?.let {
+            key(doc) { NotebookPane(state, it) }
+            return@Column
+        }
         if (state.searching) SearchBar(state, doc)
         val options = remember(state.fontSize, state.wrap, state) {
             EditorOptions(
@@ -273,7 +299,7 @@ private fun EditorPane(state: CodeState) {
 private fun FileTabs(state: CodeState) {
     Row(Modifier.fillMaxWidth().background(Lab.Panel), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { for (d in state.tabs) FileTab(state, d) }
-        state.active?.let { d ->
+        state.active?.takeIf { it.notebook == null }?.let { d ->
             BarIcon(LabIcons.Undo, tr("Annulla", "Undo"), d.canUndo) { d.handle?.undo() }
             BarIcon(LabIcons.Redo, tr("Ripeti", "Redo"), d.canRedo) { d.handle?.redo() }
         }
@@ -345,7 +371,7 @@ private val SYMBOLS = listOf(":", "_", "=", ".", ",", "+", "-", "*", "/", "#", "
 
 /** Characters that take two or three taps on a phone keyboard. Brackets and quotes wrap the selected text. */
 @Composable
-private fun SymbolBar(doc: Document) = Column {
+internal fun SymbolBar(doc: Document) = Column {
     Box(Modifier.fillMaxWidth().height(1.dp).background(Lab.Line))
     Row(Modifier.fillMaxWidth().background(Lab.Panel).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         TextKey("Tab", tr("Aumenta il rientro", "Indent")) { doc.handle?.indent() }

@@ -2,12 +2,15 @@ package app.radiolab.core.notebook
 
 import app.radiolab.core.Export
 import app.radiolab.core.Json
+import app.radiolab.core.RawJson
 import app.radiolab.core.plot.PlotSvg
 import app.radiolab.core.python.Control
 import app.radiolab.core.python.PlotSpec
 import app.radiolab.core.python.TableData
 import java.util.Base64
+import java.util.Collections
 import java.util.UUID
+import java.util.WeakHashMap
 
 enum class CellKind { CODE, MARKDOWN, RAW }
 
@@ -64,6 +67,14 @@ object NotebookFile {
     private const val TABLE = "application/vnd.radiolab.table+json"
     private const val CONTROLS = "application/vnd.radiolab.controls+json"
 
+    /** Plots and pictures take a while to write and never change: each is written once, however often the notebook is saved. */
+    private val written = Collections.synchronizedMap(WeakHashMap<CellOutput, RawJson>())
+
+    /** Does the slow part of [write] in advance, on the thread that receives the output. */
+    fun prepare(o: CellOutput) { if (o is CellOutput.Plot || o is CellOutput.Picture) once(o) }
+
+    private fun once(o: CellOutput): RawJson = written[o] ?: RawJson(Export.json(output(o, null), 4)).also { written[o] = it }
+
     fun write(n: Notebook): String = Export.json(
         mapOf(
             "cells" to n.cells.map(::cell),
@@ -84,7 +95,8 @@ object NotebookFile {
         put("source", lines(c.source))
         if (c.kind == CellKind.CODE) {
             put("execution_count", c.count)
-            put("outputs", c.outputs.flatMap { o -> if (o is CellOutput.Controls) listOf(controls(o)) + o.outputs.map { output(it, c.count) } else listOf(output(o, c.count)) })
+            fun json(o: CellOutput): Any = if (o is CellOutput.Plot || o is CellOutput.Picture) once(o) else output(o, c.count)
+            put("outputs", c.outputs.flatMap { o -> if (o is CellOutput.Controls) listOf(controls(o)) + o.outputs.map(::json) else listOf(json(o)) })
         }
     }
 

@@ -132,7 +132,8 @@ class Workspace(private val root: File, private val now: () -> Long = System::cu
     fun readText(project: String, path: String): String {
         val f = resolve(project, path)
         if (!f.isFile) throw WorkspaceException(WorkspaceProblem.NOT_FOUND)
-        if (f.length() > MAX_TEXT) throw WorkspaceException(WorkspaceProblem.TOO_LARGE)
+        // Notebooks hold the numbers and the pictures of their results.
+        if (f.length() > if (path.endsWith(".ipynb")) MAX_FILE else MAX_TEXT) throw WorkspaceException(WorkspaceProblem.TOO_LARGE)
         val bytes = f.readBytes()
         if (bytes.any { it == 0.toByte() }) throw WorkspaceException(WorkspaceProblem.NOT_TEXT)
         return String(bytes, Charsets.UTF_8).removePrefix("\uFEFF").replace("\r\n", "\n")
@@ -181,6 +182,17 @@ class Workspace(private val root: File, private val now: () -> Long = System::cu
         val old = versions(project, path)
         if (old.exists()) versions(project, target).let { it.parentFile?.mkdirs(); old.renameTo(it) }
         return target
+    }
+
+    /** Copies a file next to itself, under a free name, and returns its path. */
+    fun duplicateFile(project: String, path: String): String {
+        val from = resolve(project, path)
+        if (!from.isFile) throw WorkspaceException(WorkspaceProblem.NOT_FOUND)
+        val stem = path.substringBeforeLast('.')
+        val extension = path.drop(stem.length)
+        val free = generateSequence(2) { it + 1 }.map { "$stem-$it$extension" }.first { !resolve(project, it).exists() }
+        writing { Files.copy(from.toPath(), resolve(project, free).toPath()) }
+        return free
     }
 
     fun deleteFile(project: String, path: String) = remove(resolve(project, path))

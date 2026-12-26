@@ -17,6 +17,7 @@ import app.radiolab.core.python.RunRequest
 import app.radiolab.core.python.VariableInfo
 import app.radiolab.core.tr
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -31,11 +32,20 @@ class ConsoleView(val lines: List<ConsoleLine>, val dropped: Long)
 
 class RunSummary(val title: String, val outcome: RunOutcome, val seconds: Double, val memoryBytes: Long?)
 
+/** Receives what a cell of a notebook shows. Called on a thread of the interpreter. */
+interface CellListener {
+    fun show(event: PythonEvent)
+    fun finished(event: PythonEvent.Finished)
+
+    /** Something to say that does not come from the program. */
+    fun note(message: String)
+}
+
 /**
  * What the interpreter is doing, for the screens. It lives as long as the app, so a program goes
  * on when the user looks at another section or unfolds the phone.
  */
-class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
+class PythonLab(connector: PythonConnector, internal val scope: CoroutineScope) {
     private val text = ConsoleText()
     private val publishing = AtomicBoolean(false)
     private var outputs0 = emptyList<RunOutput>()
@@ -56,7 +66,59 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
     /** Name of what is running or ran last. */
     val current = MutableStateFlow("")
 
-    private val session = PythonSession(connector, onStatus = { status.value = it }, onEvent = ::handle)
+    // The cell that is running, null for a program or a line of the console, and the one about to start.
+    private var cell: CellListener? = null
+    private var nextCell: CellListener? = null
+    private val groups = ConcurrentHashMap<Int, CellListener>()
+
+    /** Groups of controls that still have their function in memory. */
+    val live = MutableStateFlow(emptySet<Int>())
+
+    /** Executions of each notebook since its variables were created. */
+    private val counts = ConcurrentHashMap<String, Int>()
+    @Volatile private var latest = PythonStatus()
+
+    private val session = PythonSession(connector, onStatus = ::publish, onEvent = ::handle)
+
+    private fun publish(s: PythonStatus) {
+        latest = s
+        if (s.phase == PythonPhase.OFF) forget { true }
+        // Most answers to a control take a few milliseconds: buttons must not blink at each of them.
+        if (s.interactive && s.phase == PythonPhase.RUNNING) scope.launch {
+            delay(400)
+            if (latest === s) status.value = s
+        } else status.value = s
+    }
+
+    private fun forget(which: (CellListener) -> Boolean) {
+        groups.values.removeAll { which(it) }
+        live.value = groups.keys.toSet()
+        if (latest.phase == PythonPhase.OFF) counts.clear()
+    }
+
+    /** Runs a cell on the variables of the notebook at [path]. Returns the number of the execution. */
+    fun runCell(listener: CellListener, id: String, code: String, folder: File, path: File, timeoutSeconds: Int?): Int {
+        forget { it === listener }
+        val count = counts.merge(path.path, 1, Int::plus)!!
+        synchronized(text) {
+            nextCell = listener
+            project = folder
+            title = path.name
+            current.value = title
+        }
+        session.configure(I18n.language.code)
+        session.run(RunRequest(RunMode.CELL, code, folder.absolutePath, path.absolutePath, timeoutSeconds, cell = id, count = count))
+        return count
+    }
+
+    fun move(group: Int, values: Map<String, Any?>, folder: File, timeoutSeconds: Int?) = session.interact(group, folder.absolutePath, values, timeoutSeconds)
+
+    /** Forgets the variables of a notebook. */
+    fun resetNotebook(path: File, cells: List<CellListener>) {
+        counts.remove(path.path)
+        forget { it in cells }
+        session.reset(path.absolutePath)
+    }
 
     val busy: Boolean get() = status.value.phase.let { it == PythonPhase.RUNNING || it == PythonPhase.STOPPING || it == PythonPhase.STARTING }
 
@@ -64,10 +126,12 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
     fun run(mode: RunMode, code: String, folder: File, path: String, timeoutSeconds: Int?, numbered: Boolean = false) {
         if (busy) return
         synchronized(text) {
+            nextCell = null
             project = folder
             title = if (mode == RunMode.CONSOLE) tr("console", "console") else path
             current.value = title
             when (mode) {
+                RunMode.CELL -> Unit
                 RunMode.FILE -> {
                     show(emptyList())
                     text.line(ConsoleKind.COMMAND, "▶ $path")
@@ -85,7 +149,8 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
 
     fun answer(line: String) {
         prompt.value = null
-        synchronized(text) { text.write(ConsoleKind.INPUT, "$line\n") }
+        val c = cell
+        if (c != null) c.show(PythonEvent.Output("$line\n", false)) else synchronized(text) { text.write(ConsoleKind.INPUT, "$line\n") }
         publish()
         session.answer(line)
     }
@@ -127,8 +192,16 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
     }
 
     private fun handle(event: PythonEvent) {
+        if (event is PythonEvent.Started) {
+            prompt.value = null
+            cell = if (event.group != null) groups[event.group] else synchronized(text) { nextCell }
+        }
+        val c = if (event is PythonEvent.StartFailed) synchronized(text) { nextCell } else cell
+        if (c != null) return handle(event, c)
         when (event) {
-            is PythonEvent.Started -> prompt.value = null
+            is PythonEvent.Started -> Unit
+            // Only cells have them.
+            is PythonEvent.Controls, is PythonEvent.Area -> Unit
             is PythonEvent.Output -> synchronized(text) { text.write(if (event.error) ConsoleKind.ERROR else ConsoleKind.OUTPUT, event.text) }
             is PythonEvent.Value -> synchronized(text) { text.line(ConsoleKind.VALUE, event.text) }
             is PythonEvent.Failure -> failure(event)
@@ -144,6 +217,35 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
             is PythonEvent.StartFailed -> synchronized(text) { text.line(ConsoleKind.ERROR, tr("Python non è partito: ", "Python did not start: ") + event.reason) }
         }
         publish()
+    }
+
+    private fun handle(event: PythonEvent, c: CellListener) {
+        when (event) {
+            is PythonEvent.Started -> Unit
+            is PythonEvent.Variables -> variables.value = event.list
+            is PythonEvent.Packages -> packages.value = event.list
+            is PythonEvent.InputRequested -> {
+                if (event.prompt.isNotEmpty()) c.show(PythonEvent.Output(event.prompt, false))
+                prompt.value = event.prompt
+            }
+            is PythonEvent.Controls -> {
+                groups[event.group] = c
+                live.value = groups.keys.toSet()
+                c.show(event)
+            }
+            is PythonEvent.StartFailed -> {
+                c.note(tr("Python non è partito: ", "Python did not start: ") + event.reason)
+                c.finished(PythonEvent.Finished(0, RunOutcome.CRASHED, 0.0, null, processEnded = true))
+            }
+            is PythonEvent.Finished -> {
+                prompt.value = null
+                last.value = RunSummary(title, event.outcome, event.seconds, event.memoryBytes)
+                if (event.processEnded || event.outcome == RunOutcome.TIMED_OUT) c.note(outcome(event))
+                c.finished(event)
+                cell = null
+            }
+            else -> c.show(event)
+        }
     }
 
     private fun add(output: RunOutput) = synchronized(text) {
@@ -170,9 +272,14 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
     private fun finished(e: PythonEvent.Finished) {
         prompt.value = null
         last.value = RunSummary(title, e.outcome, e.seconds, e.memoryBytes)
+        val good = e.outcome == RunOutcome.DONE || e.outcome == RunOutcome.STOPPED || e.outcome == RunOutcome.FAILED
+        synchronized(text) { text.line(if (good) ConsoleKind.NOTE else ConsoleKind.ERROR, outcome(e)) }
+    }
+
+    private fun outcome(e: PythonEvent.Finished): String {
         val time = String.format(I18n.locale, if (e.seconds < 10) "%.2f s" else "%.1f s", e.seconds)
         val lost = if (e.processEnded) tr(" Il processo Python è stato chiuso: le variabili sono perse, il prossimo avvio ricomincia da zero.", " The Python process was ended: the variables are lost and the next run starts afresh.") else ""
-        val message = when (e.outcome) {
+        return when (e.outcome) {
             RunOutcome.DONE -> tr("Finito in $time", "Finished in $time")
             RunOutcome.FAILED -> tr("Terminato con un errore dopo $time", "Ended with an error after $time")
             RunOutcome.STOPPED -> tr("Fermato dopo $time", "Stopped after $time")
@@ -180,8 +287,6 @@ class PythonLab(connector: PythonConnector, private val scope: CoroutineScope) {
             RunOutcome.KILLED -> tr("Fermato dopo $time.", "Stopped after $time.") + lost
             RunOutcome.CRASHED -> tr("Python si è interrotto da solo dopo $time, per esempio perché la memoria non bastava.", "Python ended by itself after $time, for example because memory ran out.") + lost
         }
-        val good = e.outcome == RunOutcome.DONE || e.outcome == RunOutcome.STOPPED || e.outcome == RunOutcome.FAILED
-        synchronized(text) { text.line(if (good) ConsoleKind.NOTE else ConsoleKind.ERROR, message) }
     }
 
     private companion object {

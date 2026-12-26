@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -60,6 +61,7 @@ import app.radiolab.core.code.ConsoleKind
 import app.radiolab.core.code.ConsoleLine
 import app.radiolab.core.code.ProjectFile
 import app.radiolab.core.code.ProjectInfo
+import app.radiolab.core.plot.PlotSvg
 import app.radiolab.core.python.PlotDraw
 import app.radiolab.core.python.PlotSpec
 import app.radiolab.core.python.PythonPhase
@@ -95,10 +97,10 @@ internal fun size(bytes: Long): String = when {
 
 /** Menu opened by three dots. */
 @Composable
-private fun DotsMenu(label: String, vararg entries: Pair<String, () -> Unit>) {
+private fun DotsMenu(label: String, vararg entries: Pair<String, () -> Unit>, icon: ImageVector = LabIcons.More) {
     var open by remember { mutableStateOf(false) }
     Box {
-        BarIcon(LabIcons.More, label) { open = true }
+        BarIcon(icon, label) { open = true }
         DropdownMenu(open, { open = false }) {
             for ((text, action) in entries) DropdownMenuItem({ Text(text, style = MaterialTheme.typography.bodyMedium) }, { open = false; action() })
         }
@@ -166,7 +168,12 @@ internal fun FilePanel(state: CodeState) {
         item {
             Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("File", "Files"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                BarIcon(LabIcons.Add, tr("Nuovo file", "New file"), tint = Lab.CyanText) { state.dialog = CodeDialog.NewFile("") }
+                DotsMenu(
+                    tr("Nuovo", "New"),
+                    tr("Nuovo notebook", "New notebook") to { state.newNotebook(services) },
+                    tr("Nuovo file", "New file") to { state.dialog = CodeDialog.NewFile("") },
+                    icon = LabIcons.Add,
+                )
                 DotsMenu(
                     tr("Altre azioni sui file", "More file actions"),
                     tr("Importa un file", "Import a file") to {
@@ -206,6 +213,11 @@ private fun FileRow(state: CodeState, project: String, f: ProjectFile) {
             tr("Esporta", "Export") to {
                 state.saveAll(services)
                 services.transfer.save(f.name, "application/octet-stream") { out -> services.workspace.file(project, f.path).inputStream().use { it.copyTo(out) } }
+            },
+            tr("Duplica", "Duplicate") to {
+                state.saveAll(services)
+                state.attempt(services) { services.workspace.duplicateFile(project, f.path) }
+                state.filesVersion++
             },
             rename, delete,
         )
@@ -303,7 +315,7 @@ private fun series(spec: PlotSpec): List<Series> {
 }
 
 @Composable
-private fun Drawing(spec: PlotSpec, height: Dp) {
+internal fun Drawing(spec: PlotSpec, height: Dp) {
     val series = remember(spec) { series(spec) }
     val guides = remember(spec) { spec.guides.map { Guide(it.value, it.label, Lab.TextDim, it.vertical) } }
     val x = Axis(spec.x.label, spec.x.unit, spec.x.min, spec.x.max)
@@ -321,7 +333,7 @@ private fun table(spec: PlotSpec): String {
 }
 
 @Composable
-private fun OutputCard(o: RunOutput, height: Dp, trailing: @Composable () -> Unit) {
+internal fun OutputCard(o: RunOutput, height: Dp, trailing: @Composable () -> Unit) {
     val services = LocalServices.current.code
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lab.Panel).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,8 +341,10 @@ private fun OutputCard(o: RunOutput, height: Dp, trailing: @Composable () -> Uni
             val name = o.title.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").take(40).ifEmpty { "plot" }
             DotsMenu(
                 tr("Azioni sul grafico", "Plot actions"),
-                if (o.plot != null) tr("Esporta i dati (CSV)", "Export the data (CSV)") to { val csv = table(o.plot); services.transfer.save("$name.csv", "text/csv") { it.write(csv.toByteArray()) } }
-                else tr("Esporta l'immagine (PNG)", "Export the picture (PNG)") to { services.transfer.save("$name.png", "image/png") { it.write(o.png ?: ByteArray(0)) } },
+                *if (o.plot != null) arrayOf(
+                    tr("Esporta il disegno (SVG)", "Export the drawing (SVG)") to { val svg = PlotSvg.draw(o.plot); services.transfer.save("$name.svg", "image/svg+xml") { it.write(svg.toByteArray()) } },
+                    tr("Esporta i dati (CSV)", "Export the data (CSV)") to { val csv = table(o.plot); services.transfer.save("$name.csv", "text/csv") { it.write(csv.toByteArray()) } },
+                ) else arrayOf(tr("Esporta l'immagine (PNG)", "Export the picture (PNG)") to { services.transfer.save("$name.png", "image/png") { it.write(o.png ?: ByteArray(0)) } }),
             )
             trailing()
         }
@@ -358,20 +372,14 @@ internal fun PlotsPane(state: CodeState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = (maxHeight * 0.42f).coerceIn(190.dp, 340.dp)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(outputs, key = { it.number }) { o -> OutputCard(o, height) { BarIcon(LabIcons.Enlarge, tr("Ingrandisci", "Enlarge")) { state.enlarged = o.number } } }
+            items(outputs, key = { it.number }) { o -> OutputCard(o, height) { BarIcon(LabIcons.Enlarge, tr("Ingrandisci", "Enlarge")) { state.enlarged = o } } }
         }
     }
 }
 
 /** One plot over the whole section. */
 @Composable
-internal fun EnlargedOutput(state: CodeState, number: Long) {
-    val outputs by LocalServices.current.code.python.outputs.collectAsState()
-    val o = outputs.firstOrNull { it.number == number }
-    if (o == null) {
-        LaunchedEffect(Unit) { state.enlarged = null }
-        return
-    }
+internal fun EnlargedOutput(state: CodeState, o: RunOutput) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Lab.Background).clickable(enabled = false) {}.padding(8.dp)) {
         val height = (maxHeight - 170.dp).coerceAtLeast(160.dp)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { OutputCard(o, height) { BarIcon(LabIcons.Close, tr("Riduci", "Reduce")) { state.enlarged = null } } }
@@ -384,13 +392,14 @@ internal fun EnlargedOutput(state: CodeState, number: Long) {
 internal fun VariablesPane(state: CodeState) {
     val lab = LocalServices.current.code.python
     val variables by lab.variables.collectAsState()
+    val notebook = state.active?.notebook
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (variables.isEmpty()) item { Body(tr("Dopo un'esecuzione qui trovi le variabili rimaste in memoria. Le righe scritte nell'uscita possono usarle.", "After a run, the variables left in memory are listed here. Lines typed in the output view can use them."), dim = true) }
-        else item { SecondaryButton(tr("Dimentica le variabili", "Forget the variables")) { if (!lab.busy) lab.resetVariables() } }
+        if (variables.isEmpty()) item { Body(if (notebook != null) tr("Dopo l'esecuzione di una cella qui trovi le variabili in memoria.", "After running a cell, the variables in memory are listed here.") else tr("Dopo un'esecuzione qui trovi le variabili rimaste in memoria. Le righe scritte nell'uscita possono usarle.", "After a run, the variables left in memory are listed here. Lines typed in the output view can use them."), dim = true) }
+        else item { SecondaryButton(tr("Dimentica le variabili", "Forget the variables")) { if (!lab.busy) notebook?.restart() ?: lab.resetVariables() } }
         items(variables, key = { it.name }) { v ->
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Panel)
-                    .clickable(onClickLabel = tr("Scrivi il nome nella console", "Type the name in the console")) { state.consoleLine += v.name; state.view = CodeView.OUTPUT; state.side = CodeView.OUTPUT }.padding(10.dp),
+                    .clickable(notebook == null, tr("Scrivi il nome nella console", "Type the name in the console")) { state.consoleLine += v.name; state.view = CodeView.OUTPUT; state.side = CodeView.OUTPUT }.padding(10.dp),
             ) {
                 Row {
                     Mono(v.name, Modifier.weight(1f), Lab.AmberText)

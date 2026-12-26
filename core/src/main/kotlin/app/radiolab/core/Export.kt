@@ -2,6 +2,9 @@ package app.radiolab.core
 
 import java.util.Locale
 
+/** JSON already written, to be copied as it is. */
+class RawJson(val text: String)
+
 /** Minimal, dependency-free export to CSV (RFC 4180) and JSON. */
 object Export {
     fun csv(header: List<String>, rows: List<List<Any?>>): String = buildString {
@@ -28,6 +31,7 @@ object Export {
         return when (value) {
             null -> "null"
             is String -> quote(value)
+            is RawJson -> value.text
             is Boolean, is Int, is Long -> value.toString()
             is Double -> number(value).ifEmpty { "null" }
             is DoubleArray -> json(value.toList(), indent)

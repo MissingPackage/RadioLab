@@ -17,9 +17,11 @@ import app.radiolab.core.code.Example
 import app.radiolab.core.code.Syntax
 import app.radiolab.core.code.Workspace
 import app.radiolab.core.code.WorkspaceException
+import app.radiolab.core.notebook.NotebookFormatException
 import app.radiolab.core.python.RunMode
 import app.radiolab.core.tr
 import app.radiolab.ui.Preferences
+import app.radiolab.ui.notebook.NotebookState
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -28,7 +30,16 @@ val LocalKeyboardVisible = compositionLocalOf { false }
 
 enum class Shortcut { RUN, STOP, SAVE, FIND }
 
-class EditorOptions(val fontSize: Int, val wrap: Boolean, val localModules: () -> List<String>, val onShortcut: (Shortcut) -> Unit)
+class EditorOptions(
+    val fontSize: Int,
+    val wrap: Boolean,
+    val localModules: () -> List<String>,
+    /** As tall as its text, for a cell of a notebook: the page scrolls, not the editor. */
+    val fit: Boolean = false,
+    /** Program that comes before this text, whose names can be suggested. */
+    val before: () -> String = { "" },
+    val onShortcut: (Shortcut) -> Unit,
+)
 
 /** Commands of the editor on the screen. */
 interface EditorHandle {
@@ -42,6 +53,11 @@ interface EditorHandle {
     fun surround(before: String, after: String)
     fun selection(): String
     fun cursorLine(): Int
+    fun cursorColumn(): Int
+
+    /** Top and bottom of the line of the cursor inside the editor, in pixels. */
+    fun caret(): Pair<Float, Float>
+    fun focus()
     fun goTo(line: Int)
     fun moveCursor(columns: Int)
     fun indent()
@@ -80,8 +96,11 @@ class CodeServices(
 
 /** A file open in the editor. */
 @Stable
-class Document(val project: String, path: String, text: String) {
+class Document(val project: String, path: String, text: String, private val onEdited: () -> Unit = {}) {
     var path by mutableStateOf(path)
+
+    /** The cells, if the file is a notebook that could be read. */
+    var notebook: NotebookState? = null
     private var held = text
     private var edits by mutableStateOf(0)
     private var saved by mutableStateOf(0)
@@ -90,7 +109,7 @@ class Document(val project: String, path: String, text: String) {
     var canRedo by mutableStateOf(false)
 
     /** Position to go back to when the editor is shown again. */
-    var line = 0
+    var line by mutableStateOf(0)
     var column = 0
 
     /** Whatever the editor wants to keep while the file is not on the screen, such as the undo history. */
@@ -104,7 +123,7 @@ class Document(val project: String, path: String, text: String) {
     val isPython: Boolean get() = path.endsWith(".py")
     val unsaved: Boolean get() = edits != saved
     val revision: Int get() = edits
-    val text: String get() = handle?.text() ?: held
+    val text: String get() = notebook?.write() ?: handle?.text() ?: held
 
     fun attach(h: EditorHandle) { handle = h }
 
@@ -114,17 +133,21 @@ class Document(val project: String, path: String, text: String) {
         handle = null
     }
 
-    fun edited() { edits++ }
+    fun edited() {
+        edits++
+        onEdited()
+    }
 
     fun markSaved(revision: Int) { saved = revision }
 
     /** Takes a text from the disk or from the history. */
     fun replace(text: String) {
+        notebook?.let { return it.load(text) }
         val h = handle
         if (h != null) h.replaceAll(text) else {
             held = text
             kept = null
-            edits++
+            edited()
         }
     }
 }
@@ -134,6 +157,11 @@ enum class CodeView(label: Tr) {
     VARIABLES(Tr("Variabili", "Variables")), GUIDE(Tr("Guida", "Guide"));
 
     val label: String by label
+
+    companion object {
+        /** The cells of a notebook show their own output: the views of the programs would stay empty. */
+        val ofNotebook = listOf(FILES, EDITOR, VARIABLES, GUIDE)
+    }
 }
 
 /** A question on top of the screen. */
@@ -162,7 +190,7 @@ class CodeState {
     var split by mutableStateOf(0.55f)
     var dialog by mutableStateOf<CodeDialog?>(null)
     var searching by mutableStateOf(false)
-    var enlarged by mutableStateOf<Long?>(null)
+    var enlarged by mutableStateOf<RunOutput?>(null)
 
     /** Changes when files are added or removed, so that the lists are read again. */
     var filesVersion by mutableStateOf(0)
@@ -214,7 +242,7 @@ class CodeState {
         project = name
         filesVersion++
         val files = attempt(services) { services.workspace.files(name) }.orEmpty().filter { !it.directory }
-        (files.firstOrNull { it.path == "main.py" } ?: files.firstOrNull { it.extension == "py" })?.let { openFile(services, it.path) }
+        (files.firstOrNull { it.path == "main.py" } ?: files.firstOrNull { it.path == Example.NOTEBOOK_FILE } ?: files.firstOrNull { it.extension == "py" })?.let { openFile(services, it.path) }
         view = if (active == null) CodeView.FILES else CodeView.EDITOR
         remember(preferences)
     }
@@ -233,7 +261,7 @@ class CodeState {
 
     fun openFile(services: CodeServices, path: String, line: Int? = null) {
         val p = project ?: return
-        val d = tabs.firstOrNull { it.path == path } ?: attempt(services) { Document(p, path, services.workspace.readText(p, path)) }?.also { tabs += it } ?: return
+        val d = tabs.firstOrNull { it.path == path } ?: attempt(services) { document(services, p, path) }?.also { tabs += it } ?: return
         if (line != null) {
             d.line = (line - 1).coerceAtLeast(0)
             d.column = 0
@@ -242,6 +270,27 @@ class CodeState {
         if (active !== d) endSearch()
         active = d
         view = CodeView.EDITOR
+    }
+
+    /** Creates a notebook with a free name and opens it. */
+    fun newNotebook(services: CodeServices) {
+        val p = project ?: return
+        val base = tr("appunti", "notes")
+        val path = generateSequence(1) { it + 1 }.map { if (it == 1) "$base.ipynb" else "$base-$it.ipynb" }.first { !services.workspace.file(p, it).exists() }
+        attempt(services) { services.workspace.createFile(p, path, NotebookState.empty(p).toByteArray()) } ?: return
+        filesVersion++
+        openFile(services, path)
+    }
+
+    private fun document(services: CodeServices, project: String, path: String): Document {
+        val text = services.workspace.readText(project, path)
+        if (!path.endsWith(".ipynb")) return Document(project, path, text)
+        return try {
+            NotebookState.open(services, project, path, text)
+        } catch (e: NotebookFormatException) {
+            services.transfer.say(tr("Non è un notebook leggibile (${e.message}): si apre come testo.", "This notebook cannot be read (${e.message}): it opens as text."))
+            Document(project, path, text)
+        }
     }
 
     fun close(services: CodeServices, d: Document) {
@@ -268,7 +317,8 @@ class CodeState {
         val text = d.text
         if (d.unsaved) services.workspace.writeText(d.project, d.path, text)
         d.markSaved(revision)
-        if (snapshot) services.workspace.snapshot(d.project, d.path, text)
+        // The history of a notebook keeps the cells without their results, which can be large.
+        if (snapshot) services.workspace.snapshot(d.project, d.path, d.notebook?.write(results = false) ?: text)
     } != null
 
     fun saveAll(services: CodeServices) { for (d in tabs) if (d.unsaved) save(services, d, snapshot = false) }
@@ -276,7 +326,7 @@ class CodeState {
     /** A program may have rewritten files that are open: those without changes of their own are read again. */
     fun reload(services: CodeServices) {
         filesVersion++
-        for (d in tabs) if (!d.unsaved) try {
+        for (d in tabs) if (!d.unsaved && d.notebook == null) try {
             val text = services.workspace.readText(d.project, d.path)
             if (text != d.text) {
                 d.replace(text)
@@ -292,11 +342,12 @@ class CodeState {
     enum class Part { FILE, SELECTION, CELL }
 
     /** The file that Run executes: the open one if it is a program, otherwise main.py. */
-    fun target(services: CodeServices): String? = active?.takeIf { it.isPython }?.path ?: project?.let { p -> "main.py".takeIf { services.workspace.file(p, it).isFile } }
+    fun target(services: CodeServices): String? = active?.takeIf { it.isPython || it.notebook != null }?.path ?: project?.let { p -> "main.py".takeIf { services.workspace.file(p, it).isFile } }
 
     fun run(services: CodeServices, part: Part = Part.FILE) {
         val p = project ?: return
         for (d in tabs) save(services, d, snapshot = d.unsaved || d === active)
+        active?.notebook?.let { return it.runSelected() }
         val path = target(services) ?: return services.transfer.say(tr("Apri un file .py da eseguire", "Open a .py file to run"))
         val open = tabs.firstOrNull { it.path == path }
         val code = when (part) {
@@ -350,7 +401,7 @@ class CodeState {
         for (t in (s["tabs"] as? List<*>).orEmpty()) {
             val path = (t as? Map<*, *>)?.get("path") as? String ?: continue
             try {
-                tabs += Document(p, path, services.workspace.readText(p, path)).also { it.line = (t["line"] as? Number)?.toInt() ?: 0 }
+                tabs += document(services, p, path).also { it.line = (t["line"] as? Number)?.toInt() ?: 0 }
             } catch (_: WorkspaceException) {
                 // The file no longer exists: its tab is not reopened.
             }

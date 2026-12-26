@@ -2,11 +2,14 @@ package app.radiolab.core.code
 
 import app.radiolab.core.I18n
 import app.radiolab.core.Tr
+import app.radiolab.core.notebook.NotebookFile
+import app.radiolab.core.notebook.PercentFile
 import app.radiolab.core.tr
 
 /** Starting points for a project. The programs are in the `examples` resources, one file per language. */
 enum class Example(title: Tr, description: Tr) {
     NEW(Tr("Progetto vuoto", "Empty project"), Tr("Un file pronto da modificare, con un primo grafico.", "A file ready to be edited, with a first plot.")),
+    NOTEBOOK(Tr("Notebook interattivo", "Interactive notebook"), Tr("Testo, formule e codice insieme, con cursori che ridisegnano i grafici.", "Text, formulas and code together, with sliders that redraw the plots.")),
     SPECTRUM(Tr("Spettro di un segnale", "Spectrum of a signal"), Tr("Tre sinusoidi nel rumore, separate con la FFT di NumPy.", "Three sinusoids in noise, separated with NumPy's FFT.")),
     FSK(Tr("Messaggio in FSK", "FSK message"), Tr("Modulazione, rumore, spettrogramma e rilettura dei bit.", "Modulation, noise, spectrogram and reading the bits back.")),
     BER(Tr("Tasso d'errore", "Bit error rate"), Tr("Simulazione Monte Carlo di BPSK, OOK e FSK contro la teoria.", "Monte Carlo simulation of BPSK, OOK and FSK against theory.")),
@@ -22,11 +25,15 @@ enum class Example(title: Tr, description: Tr) {
 
     /** Files of a new project called [project]. */
     fun files(project: String): Map<String, String> = mapOf(
-        "main.py" to program,
+        if (this == NOTEBOOK) NOTEBOOK_FILE to NotebookFile.write(PercentFile.read(program)) else "main.py" to program,
         "config.json" to "{\n  \"seed\": 42\n}\n",
         "README.md" to "# $project\n\n" + (if (this == NEW) "" else "$description\n\n") + tr(
-            "- `main.py`: il programma\n- `config.json`: i parametri, da leggere con `files.load_json(\"config.json\")`\n- `results/`: i risultati salvati dal programma\n",
-            "- `main.py`: the program\n- `config.json`: the parameters, to be read with `files.load_json(\"config.json\")`\n- `results/`: the results saved by the program\n",
+            (if (this == NOTEBOOK) "- `$NOTEBOOK_FILE`: il notebook\n" else "- `main.py`: il programma\n") + "- `config.json`: i parametri, da leggere con `files.load_json(\"config.json\")`\n- `results/`: i risultati salvati dal programma\n",
+            (if (this == NOTEBOOK) "- `$NOTEBOOK_FILE`: the notebook\n" else "- `main.py`: the program\n") + "- `config.json`: the parameters, to be read with `files.load_json(\"config.json\")`\n- `results/`: the results saved by the program\n",
         ),
     )
+
+    companion object {
+        const val NOTEBOOK_FILE = "main.ipynb"
+    }
 }

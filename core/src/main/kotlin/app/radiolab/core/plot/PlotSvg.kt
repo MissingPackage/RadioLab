@@ -22,6 +22,7 @@ object PlotSvg {
     private const val BOTTOM = 44.0
     private const val HEAT_COLUMNS = 240
     private const val HEAT_ROWS = 160
+    private const val MAX_POINTS = 5000
 
     // Same order as on the screen, darker for a white background.
     private val palette = listOf("#b06f00", "#0b7f94", "#c03560", "#7350c4")
@@ -139,11 +140,14 @@ object PlotSvg {
     private fun StringBuilder.series(s: PlotSeries, colour: String, a: Area) {
         val dash = if (s.dashed) " stroke-dasharray=\"6 4\"" else ""
         fun fine(i: Int) = s.x[i].isFinite() && s.y[i].isFinite()
+        // Scattered points beyond a few thousand only make the picture heavier.
+        val every = if (s.draw == PlotDraw.POINTS || s.draw == PlotDraw.PATH) 1 + s.x.size / MAX_POINTS else 1
+        val chosen = if ((s.draw == PlotDraw.LINE || s.draw == PlotDraw.STEP) && s.x.size > MAX_POINTS) extremes(s, a) else s.x.indices step every
         when (s.draw) {
             PlotDraw.LINE, PlotDraw.PATH, PlotDraw.STEP -> {
                 val d = StringBuilder()
                 var pen = false
-                for (i in s.x.indices) {
+                for (i in chosen) {
                     if (!fine(i)) { pen = false; continue }
                     val x = n(a.px(s.x[i]))
                     if (pen && s.draw == PlotDraw.STEP) d.append('H').append(x).append('V').append(n(a.py(s.y[i])))
@@ -152,7 +156,7 @@ object PlotSvg {
                 }
                 append("<path d=\"$d\" fill=\"none\" stroke=\"$colour\" stroke-width=\"1.5\" stroke-linejoin=\"round\"$dash/>\n")
             }
-            PlotDraw.POINTS -> for (i in s.x.indices) if (fine(i)) append("<circle cx=\"${n(a.px(s.x[i]))}\" cy=\"${n(a.py(s.y[i]))}\" r=\"${n(s.size ?: 3.0)}\" fill=\"$colour\"/>\n")
+            PlotDraw.POINTS -> for (i in chosen) if (fine(i)) append("<circle cx=\"${n(a.px(s.x[i]))}\" cy=\"${n(a.py(s.y[i]))}\" r=\"${n(s.size ?: 3.0)}\" fill=\"$colour\"/>\n")
             PlotDraw.STEM -> for (i in s.x.indices) if (fine(i)) {
                 line(a.px(s.x[i]), a.py(0.0), a.px(s.x[i]), a.py(s.y[i]), colour)
                 append("<circle cx=\"${n(a.px(s.x[i]))}\" cy=\"${n(a.py(s.y[i]))}\" r=\"3\" fill=\"$colour\"/>\n")
@@ -181,6 +185,26 @@ object PlotSvg {
                 }
             }
         }
+    }
+
+    /** Lowest and highest point of each third of a unit, in order: the line looks the same. */
+    private fun extremes(s: PlotSeries, a: Area): List<Int> {
+        val out = ArrayList<Int>()
+        var from = 0
+        while (from < s.x.size) {
+            val column = floor(a.px(s.x[from]) * 3)
+            var end = from
+            var low = from
+            var high = from
+            while (end < s.x.size && !(floor(a.px(s.x[end]) * 3) > column) && s.y[end].isFinite()) {
+                if (s.y[end] < s.y[low]) low = end
+                if (s.y[end] > s.y[high]) high = end
+                end++
+            }
+            if (end == from) out += end++ else out += listOf(from, min(low, high), max(low, high), end - 1).distinct()
+            from = end
+        }
+        return out
     }
 
     /** One rectangle for each run of equal colours; large maps are thinned. */
