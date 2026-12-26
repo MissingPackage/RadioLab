@@ -23,6 +23,8 @@ import app.radiolab.ui.code.CodeView
 import app.radiolab.ui.code.Document
 import app.radiolab.ui.code.RunSummary
 import java.io.File
+import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -236,7 +238,9 @@ class CodeLabTest {
         }
         instrumentation.waitForIdleSync()
         instrumentation.sendStringSync("x = np.arr")
-        compose.waitForIdle()
+        // Suggestions are looked for in the background, a moment after the last letter.
+        val suggestions = (main.handle as CodeEditor).getComponent(EditorAutoCompletion::class.java)
+        compose.waitUntil(5000) { suggestions.isShowing }
         shot("completion")
         assertTrue(main.text, "x = np.arr" in main.text)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)

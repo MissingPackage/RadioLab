@@ -157,14 +157,15 @@ class Host:
     def _run(self, job):
         run = job["run"]
         project = job.get("project")
-        with self._guard:
-            self._running = run
-            self._last_run = run
         while not self._answers.empty():
             self._answers.get_nowait()
-        self.emit({"type": "started"})
         start = time.perf_counter()
         try:
+            # From here on a stop may arrive between any two instructions.
+            with self._guard:
+                self._running = run
+                self._last_run = run
+            self.emit({"type": "started"})
             status = self._attempt(job, project)
         except KeyboardInterrupt:
             status = "stopped"

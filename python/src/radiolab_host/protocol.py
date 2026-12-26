@@ -6,6 +6,7 @@ to text. Both directions use the same format.
 """
 
 import json
+import queue
 import struct
 import threading
 
@@ -15,21 +16,41 @@ MAX_BLOB = 512 * 1024 * 1024
 
 
 class Channel:
-    """Reads and writes frames on a pair of binary streams. Writing is safe from any thread."""
+    """Reads and writes frames on a pair of binary streams. Writing is safe from any thread.
+
+    A thread of its own does the writing: Stop raises an exception between any two instructions of
+    the user's thread, and half a frame would make everything after it unreadable.
+    """
 
     def __init__(self, reader, writer):
         self._reader = reader
         self._writer = writer
-        self._lock = threading.Lock()
+        self._outbox = queue.SimpleQueue()
+        self._failure = None
+        threading.Thread(target=self._write, name="channel", daemon=True).start()
 
     def send(self, header, blob=b""):
         data = json.dumps(header, ensure_ascii=False, allow_nan=False).encode("utf-8", "surrogatepass")
-        with self._lock:
-            self._writer.write(_LENGTHS.pack(len(data), len(blob)))
-            self._writer.write(data)
-            if blob:
-                self._writer.write(blob)
-            self._writer.flush()
+        written = threading.Lock()
+        written.acquire()
+        self._outbox.put((_LENGTHS.pack(len(data), len(blob)), data, blob, written))
+        # Waiting keeps a flood of output from filling the memory, and what was printed before a crash safe.
+        written.acquire()
+        if self._failure is not None:
+            raise OSError("The channel is closed") from self._failure
+
+    def _write(self):
+        while True:
+            *parts, written = self._outbox.get()
+            try:
+                if self._failure is None:
+                    for part in parts:
+                        if part:
+                            self._writer.write(part)
+                    self._writer.flush()
+            except (OSError, ValueError) as e:
+                self._failure = e
+            written.release()
 
     def receive(self):
         """The next (header, blob), or None when the other side has closed."""

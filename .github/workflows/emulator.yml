@@ -74,7 +74,7 @@ jobs:
           merge-multiple: true
           path: shots
       - name: Update the screenshots branch
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
         run: |
           sudo apt-get install -y imagemagick >/dev/null
           find shots -name '*.png' -exec mogrify -format jpg -quality 82 -resize 50% {} +
