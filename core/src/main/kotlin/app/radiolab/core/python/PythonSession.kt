@@ -34,7 +34,8 @@ enum class PythonPhase {
 
 class PythonInfo(val version: String, val machine: String, val pid: Int, val pageSize: Int)
 
-data class PythonStatus(val phase: PythonPhase = PythonPhase.OFF, val info: PythonInfo? = null, val run: Int = 0)
+/** With [interactive] the current run was started by moving a control. */
+data class PythonStatus(val phase: PythonPhase = PythonPhase.OFF, val info: PythonInfo? = null, val run: Int = 0, val interactive: Boolean = false)
 
 enum class RunMode(val key: String) {
     /** The whole file, in a clean namespace. */
@@ -45,6 +46,9 @@ enum class RunMode(val key: String) {
 
     /** A line typed in the console, on the same variables. */
     CONSOLE("console"),
+
+    /** A cell of a notebook, on the variables of that notebook. */
+    CELL("cell"),
 }
 
 class RunRequest(
@@ -57,6 +61,10 @@ class RunRequest(
     val timeoutSeconds: Int? = null,
     /** True if the lines of a selection have the same numbers as in the file at [path]. */
     val numbered: Boolean = false,
+    /** Identifies the cell: its controls stop working when it runs again. */
+    val cell: String? = null,
+    /** Number of the execution, which names the cell in the errors. */
+    val count: Int = 0,
 )
 
 class ErrorFrame(val file: String, val line: Int, val function: String, val source: String, val own: Boolean, val column: Int)
@@ -81,9 +89,19 @@ enum class RunOutcome {
 }
 
 sealed interface PythonEvent {
-    class Started(val run: Int) : PythonEvent
+    /** [group] is the one of the controls that have been moved, null for an ordinary run. */
+    class Started(val run: Int, val group: Int?) : PythonEvent
     class Output(val text: String, val error: Boolean) : PythonEvent
-    class Value(val text: String) : PythonEvent
+
+    /** Value of the last line, also as a table or as a LaTeX formula when it is one. */
+    class Value(val text: String, val table: TableData?, val latex: String?) : PythonEvent
+    class Controls(val group: Int, val controls: List<Control>) : PythonEvent
+
+    /**
+     * What follows belongs to the controls of [group] and replaces what they showed before; null
+     * closes the part. If not [whole] the function was stopped halfway.
+     */
+    class Area(val group: Int?, val whole: Boolean) : PythonEvent
     class Failure(val kind: String, val message: String, val frames: List<ErrorFrame>, val text: String, val cause: String?) : PythonEvent
     class InputRequested(val prompt: String) : PythonEvent
     class Plot(val spec: PlotSpec) : PythonEvent
@@ -113,6 +131,8 @@ sealed interface PythonEvent {
 class PythonSession(
     private val connector: PythonConnector,
     private val graceMillis: Long = 2500,
+    /** A computation started by a control goes on for this long after a newer value has arrived. */
+    private val patienceMillis: Long = 300,
     private val onStatus: (PythonStatus) -> Unit = {},
     private val onEvent: (PythonEvent) -> Unit,
 ) {
@@ -134,18 +154,72 @@ class PythonSession(
     private var killer: ScheduledFuture<*>? = null
     private var settings: Map<String, Any?> = emptyMap()
 
+    private class Move(val group: Int, val project: String, val values: Map<String, Any?>, val timeoutSeconds: Int?)
+
+    /** Latest values of the controls, by group, still to be sent. */
+    private val moves = LinkedHashMap<Int, Move>()
+    private var moving: Int? = null
+    private var superseded = false
+    private var waiting: RunRequest? = null
+
+    /** Ignored while a program is running; it waits only for a function called by a control. */
     fun run(request: RunRequest) = control.execute {
-        if (!finished) return@execute
-        val l = link ?: open() ?: return@execute
+        if (finished) launch(request) else if (moving != null) waiting = request
+    }
+
+    private fun launch(request: RunRequest) {
+        val l = link ?: open() ?: return
+        begin(null, request.timeoutSeconds)
+        send(
+            l,
+            mapOf(
+                "type" to "run", "run" to run, "mode" to request.mode.key, "code" to request.code, "project" to request.project, "path" to request.path,
+                "numbered" to request.numbered, "cell" to request.cell, "count" to request.count,
+            ),
+        )
+    }
+
+    /**
+     * Calls again the function of a group of controls. While something else is running only the
+     * latest values of each group are kept, and a computation they make useless is stopped.
+     */
+    fun interact(group: Int, project: String, values: Map<String, Any?>, timeoutSeconds: Int? = null) = control.execute {
+        if (link == null) return@execute
+        moves[group] = Move(group, project, values, timeoutSeconds)
+        if (finished) next()
+        else if (moving == group && !superseded) {
+            superseded = true
+            val number = run
+            val left = patienceMillis - (System.nanoTime() - startNanos) / 1_000_000
+            // Without the time limit of a real stop: a long library call must not cost the variables.
+            control.schedule({ if (!finished && run == number && group in moves) link?.let { send(it, mapOf("type" to "stop", "run" to number)) } }, left.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private fun next() {
+        waiting?.let {
+            waiting = null
+            return launch(it)
+        }
+        val l = link ?: return moves.clear()
+        val m = moves.values.firstOrNull() ?: return
+        moves.remove(m.group)
+        begin(m.group, m.timeoutSeconds)
+        send(l, mapOf("type" to "run", "run" to run, "mode" to "widget", "group" to m.group, "values" to m.values, "project" to m.project))
+    }
+
+    private fun begin(group: Int?, timeoutSeconds: Int?) {
         run++
         finished = false
         timedOut = false
         waitingForInput = false
+        moving = group
+        superseded = false
         startNanos = System.nanoTime()
         spentMillis = 0
         change(PythonPhase.RUNNING)
-        onEvent(PythonEvent.Started(run))
-        request.timeoutSeconds?.let { limit ->
+        onEvent(PythonEvent.Started(run, group))
+        timeoutSeconds?.let { limit ->
             ticker = control.scheduleAtFixedRate({
                 if (!waitingForInput) spentMillis += TICK
                 if (spentMillis >= limit * 1000L && status.phase == PythonPhase.RUNNING) {
@@ -154,10 +228,13 @@ class PythonSession(
                 }
             }, TICK, TICK, TimeUnit.MILLISECONDS)
         }
-        send(l, mapOf("type" to "run", "run" to run, "mode" to request.mode.key, "code" to request.code, "project" to request.project, "path" to request.path, "numbered" to request.numbered))
     }
 
-    fun stop() = control.execute { interrupt() }
+    fun stop() = control.execute {
+        moves.clear()
+        waiting = null
+        interrupt()
+    }
 
     /** Answers `input()`. */
     fun answer(text: String) = control.execute {
@@ -166,8 +243,8 @@ class PythonSession(
         send(l, mapOf("type" to "input", "text" to text))
     }
 
-    /** Forgets the variables. A running program is not touched. */
-    fun reset() = control.execute { if (finished) link?.let { send(it, mapOf("type" to "reset")) } }
+    /** Forgets the variables, or only those of the [notebook] at that path. A running program is not touched. */
+    fun reset(notebook: String? = null) = control.execute { if (finished) link?.let { send(it, mapOf("type" to "reset", "notebook" to notebook)) } }
 
     /** Ends the process and starts a new one: it also forgets the imported libraries. */
     fun restart() = control.execute {
@@ -189,7 +266,7 @@ class PythonSession(
     }
 
     private fun change(phase: PythonPhase, info: PythonInfo? = status.info) {
-        status = PythonStatus(phase, info, run)
+        status = PythonStatus(phase, info, run, moving != null && !finished)
         onStatus(status)
     }
 
@@ -247,6 +324,8 @@ class PythonSession(
     private fun close(outcome: RunOutcome) {
         val l = link ?: return
         link = null
+        moves.clear()
+        waiting = null
         l.process.kill()
         if (!finished) finish(if (outcome == RunOutcome.KILLED && timedOut) RunOutcome.TIMED_OUT else outcome, (System.nanoTime() - startNanos) / 1e9, null, processEnded = true)
         onEvent(PythonEvent.Variables(emptyList()))
@@ -304,7 +383,9 @@ class PythonSession(
         when (f.type) {
             "stdout" -> onEvent(PythonEvent.Output(h.text("text").orEmpty(), error = false))
             "stderr" -> onEvent(PythonEvent.Output(h.text("text").orEmpty(), error = true))
-            "value" -> onEvent(PythonEvent.Value(h.text("text").orEmpty()))
+            "value" -> onEvent(PythonEvent.Value(h.text("text").orEmpty(), TableData.read(h.obj("table")), h.text("latex")))
+            "controls" -> onEvent(PythonEvent.Controls(h.int("group") ?: 0, h.objects("controls").mapNotNull(Control::read)))
+            "area" -> onEvent(PythonEvent.Area(h.int("group"), h["whole"] != false))
             "plot" -> onEvent(PythonEvent.Plot(PlotSpec.read(f)))
             "image" -> onEvent(PythonEvent.Image(f.blob, h.text("title").orEmpty(), h.number("aspect") ?: 1.0))
             "input" -> {
@@ -327,7 +408,7 @@ class PythonSession(
                     else -> RunOutcome.FAILED
                 }
                 finish(outcome, h.number("seconds") ?: 0.0, (h.obj("memory")?.get("now") as? Number)?.toLong()?.takeIf { it > 0 }, processEnded = false)
-                change(PythonPhase.READY)
+                if (waiting == null && moves.isEmpty()) change(PythonPhase.READY) else next()
             }
         }
     }

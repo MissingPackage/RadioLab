@@ -29,12 +29,14 @@ def _table(value):
     import pandas as pd
     frame = value.to_frame(value.name if value.name is not None else "value") if isinstance(value, pd.Series) else value
     part = frame.iloc[:_ROWS, :_COLUMNS]
+    # By columns: a row with whole and decimal numbers would turn them all into decimals.
+    columns = [[_cell(v) for v in part.iloc[:, c]] for c in range(part.shape[1])]
     return {
         "type": "value", "text": inspection.full_repr(value),
         "table": {
             "columns": [_text(c) for c in part.columns],
             "index": [_text(i) for i in part.index],
-            "rows": [[_cell(v) for v in part.iloc[r]] for r in range(len(part))],
+            "rows": [[c[r] for c in columns] for r in range(len(part))],
             "total": [int(n) for n in frame.shape],
         },
     }

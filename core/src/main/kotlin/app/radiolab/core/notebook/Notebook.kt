@@ -3,7 +3,9 @@ package app.radiolab.core.notebook
 import app.radiolab.core.Export
 import app.radiolab.core.Json
 import app.radiolab.core.plot.PlotSvg
+import app.radiolab.core.python.Control
 import app.radiolab.core.python.PlotSpec
+import app.radiolab.core.python.TableData
 import java.util.Base64
 import java.util.UUID
 
@@ -13,11 +15,18 @@ enum class CellKind { CODE, MARKDOWN, RAW }
 sealed interface CellOutput {
     class Stream(val text: String, val error: Boolean) : CellOutput
 
-    /** Value of the last expression. */
-    class Value(val text: String) : CellOutput
-    class Failure(val kind: String, val message: String, val trace: List<String>) : CellOutput
+    /** Value of the last expression, also as a table or as a LaTeX formula when it is one. */
+    class Value(val text: String, val table: TableData? = null, val latex: String? = null) : CellOutput
+
+    /** [place] is the cell, as named by the interpreter, and the line of the error: known only until the notebook is closed. */
+    class Failure(val kind: String, val message: String, val trace: List<String>, val place: Pair<String, Int>? = null) : CellOutput
     class Plot(val spec: PlotSpec) : CellOutput
     class Picture(val png: ByteArray, val title: String, val aspect: Double) : CellOutput
+
+    /** Controls with the results of the function they call. Without a [group] they are only a picture: the cell has to run again. */
+    class Controls(val controls: List<Control>, val outputs: List<CellOutput>, val group: Int? = null) : CellOutput {
+        fun with(outputs: List<CellOutput> = this.outputs, controls: List<Control> = this.controls) = Controls(controls, outputs, group)
+    }
 
     /** Made by another program: kept as it is, shown through its [text]. */
     class Other(val raw: Map<String, Any?>, val text: String) : CellOutput
@@ -52,6 +61,8 @@ class NotebookFormatException(message: String) : IllegalArgumentException(messag
 object NotebookFile {
     const val EXTENSION = "ipynb"
     private const val PLOT = "application/vnd.radiolab.plot+json"
+    private const val TABLE = "application/vnd.radiolab.table+json"
+    private const val CONTROLS = "application/vnd.radiolab.controls+json"
 
     fun write(n: Notebook): String = Export.json(
         mapOf(
@@ -73,13 +84,17 @@ object NotebookFile {
         put("source", lines(c.source))
         if (c.kind == CellKind.CODE) {
             put("execution_count", c.count)
-            put("outputs", c.outputs.map { output(it, c.count) })
+            put("outputs", c.outputs.flatMap { o -> if (o is CellOutput.Controls) listOf(controls(o)) + o.outputs.map { output(it, c.count) } else listOf(output(o, c.count)) })
         }
     }
 
     private fun output(o: CellOutput, count: Int?): Map<String, Any?> = when (o) {
         is CellOutput.Stream -> mapOf("output_type" to "stream", "name" to if (o.error) "stderr" else "stdout", "text" to lines(o.text))
-        is CellOutput.Value -> mapOf("output_type" to "execute_result", "execution_count" to count, "metadata" to emptyMap<String, Any>(), "data" to mapOf("text/plain" to lines(o.text)))
+        is CellOutput.Value -> mapOf("output_type" to "execute_result", "execution_count" to count, "metadata" to emptyMap<String, Any>(), "data" to buildMap {
+            put("text/plain", lines(o.text))
+            o.table?.let { put(TABLE, it.describe()); put("text/html", lines(html(it))) }
+            o.latex?.let { put("text/latex", listOf("$\\displaystyle $it$")) }
+        })
         is CellOutput.Failure -> mapOf("output_type" to "error", "ename" to o.kind, "evalue" to o.message, "traceback" to o.trace)
         is CellOutput.Plot -> display(mapOf(PLOT to PlotJson.write(o.spec), "image/svg+xml" to lines(PlotSvg.draw(o.spec)), "text/plain" to listOf(o.spec.title.ifEmpty { "plot" })))
         is CellOutput.Picture -> display(
@@ -87,6 +102,29 @@ object NotebookFile {
             mapOf("radiolab" to mapOf("title" to o.title, "aspect" to o.aspect)),
         )
         is CellOutput.Other -> o.raw
+        is CellOutput.Controls -> controls(o)
+    }
+
+    /** Followed by its results as ordinary outputs, which every program can show. */
+    private fun controls(o: CellOutput.Controls) = display(
+        mapOf(
+            CONTROLS to mapOf("controls" to o.controls.map { it.describe() }, "results" to o.outputs.size),
+            "text/plain" to listOf(o.controls.joinToString(", ") { c -> "${c.name} = ${if (c.options.isEmpty()) c.value else c.options.getOrNull(c.value as? Int ?: -1)}" }),
+        ),
+    )
+
+    private fun html(t: TableData): String = buildString {
+        fun safe(v: Any?) = v.toString().replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        append("<table>\n<tr><th></th>")
+        for (c in t.columns) append("<th>${safe(c)}</th>")
+        append("</tr>\n")
+        for ((i, r) in t.rows.withIndex()) {
+            append("<tr><th>${safe(t.index[i])}</th>")
+            for (v in r) append("<td>${safe(v)}</td>")
+            append("</tr>\n")
+        }
+        append("</table>\n")
+        if (!t.whole) append("<p>${t.totalRows} × ${t.totalColumns}</p>\n")
     }
 
     private fun display(data: Map<String, Any?>, metadata: Map<String, Any?> = emptyMap()) = mapOf("output_type" to "display_data", "metadata" to metadata, "data" to data)
@@ -123,13 +161,30 @@ object NotebookFile {
             }
             NotebookCell(
                 id, kind, joined(c["source"]).replace("\r\n", "\n"),
-                (c["outputs"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map { output(map(it)) },
+                grouped((c["outputs"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().map(::map)),
                 (c["execution_count"] as? Number)?.toInt(),
                 (map(metadata["radiolab"])["seconds"] as? Number)?.toDouble(),
                 map(metadata["jupyter"])["source_hidden"] == true, metadata,
             )
         }
         return Notebook(cells, map(root["metadata"]))
+    }
+
+    private fun grouped(all: List<Map<String, Any?>>): List<CellOutput> {
+        val out = ArrayList<CellOutput>()
+        var i = 0
+        while (i < all.size) {
+            val c = map(map(all[i]["data"])[CONTROLS])
+            val controls = (c["controls"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>().mapNotNull(Control::read)
+            if (controls.isEmpty()) {
+                out += output(all[i++])
+                continue
+            }
+            val end = (i + 1 + ((c["results"] as? Number)?.toInt() ?: 0)).coerceIn(i + 1, all.size)
+            out += CellOutput.Controls(controls, all.subList(i + 1, end).map(::output))
+            i = end
+        }
+        return out
     }
 
     private fun output(o: Map<String, Any?>): CellOutput {
@@ -148,8 +203,11 @@ object NotebookFile {
                             val own = map(map(o["metadata"])["radiolab"])
                             CellOutput.Picture(Base64.getMimeDecoder().decode(joined(png)), own["title"] as? String ?: "", (own["aspect"] as? Number)?.toDouble() ?: 0.0)
                         }
+                        TABLE in data -> CellOutput.Value(joined(data["text/plain"]), TableData.read(data[TABLE] as? Map<*, *>))
                         // A value with richer forms than its text belongs to another program.
                         o["output_type"] == "execute_result" && data.keys == setOf("text/plain") -> CellOutput.Value(joined(data["text/plain"]))
+                        o["output_type"] == "execute_result" && data.keys == setOf("text/plain", "text/latex") ->
+                            CellOutput.Value(joined(data["text/plain"]), latex = joined(data["text/latex"]).trim().trim('$').removePrefix("\\displaystyle").trim())
                         else -> other()
                     }
                 } catch (_: IllegalArgumentException) {

@@ -1,11 +1,15 @@
 package app.radiolab.core.notebook
 
+import app.radiolab.core.python.Control
+import app.radiolab.core.python.ControlKind
 import app.radiolab.core.python.PlotAxis
 import app.radiolab.core.python.PlotDraw
 import app.radiolab.core.python.PlotGuide
 import app.radiolab.core.python.PlotHeat
 import app.radiolab.core.python.PlotSeries
 import app.radiolab.core.python.PlotSpec
+import app.radiolab.core.python.PythonEvent
+import app.radiolab.core.python.TableData
 import app.radiolab.core.plot.PlotSvg
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
@@ -105,5 +109,43 @@ class NotebookFileTest {
             assertEquals("svg", root.tagName)
             assertTrue(svg, "NaN" !in svg && "Infinity" !in svg)
         }
+    }
+
+    @Test fun tablesFormulasAndControlsComeBack() {
+        val table = TableData(listOf("a", "b"), listOf("0"), listOf(listOf(1L, 0.5)), 10, 2)
+        val slider = Control("x", "Level", ControlKind.SLIDER, 5.0, 0.0, 10.0, 1.0, true, "dB", emptyList())
+        val menu = Control("w", "w", ControlKind.MENU, 1, null, null, null, false, "", listOf("sine", "square"))
+        val outputs = listOf(
+            CellOutput.Value("t", table), CellOutput.Value("sqrt(x)", latex = "\\sqrt{x}"),
+            CellOutput.Controls(listOf(slider, menu), listOf(CellOutput.Stream("inside", false), CellOutput.Plot(plot)), 3), CellOutput.Stream("after", false),
+        )
+        val text = NotebookFile.write(Notebook(listOf(NotebookCell("a", CellKind.CODE, "x", outputs, 1))))
+        val o = NotebookFile.read(text).cells.single().outputs
+        assertEquals(4, o.size)
+        val t = (o[0] as CellOutput.Value).table!!
+        assertEquals(table.rows, t.rows)
+        assertEquals(10, t.totalRows)
+        assertEquals("\\sqrt{x}", (o[1] as CellOutput.Value).latex)
+        val c = o[2] as CellOutput.Controls
+        assertEquals(null, c.group)
+        assertEquals(listOf(5.0, 1), c.controls.map { it.value })
+        assertEquals("dB", c.controls[0].unit)
+        assertEquals("inside", (c.outputs[0] as CellOutput.Stream).text)
+        assertEquals("after", (o[3] as CellOutput.Stream).text)
+        assertTrue("x = 5.0, w = square" in text)
+    }
+
+    @Test fun printedTextIsJoinedAndProgressBarsStayOnOneLine() {
+        val o = Outputs()
+        for (t in listOf("a", "b\n", "10%\r", "20%", "\r30%\n", "end\r\n")) o.add(PythonEvent.Output(t, false))
+        assertEquals("ab\n30%\nend\n", (o.list().single() as CellOutput.Stream).text)
+        repeat(50) { o.add(PythonEvent.Output("x".repeat(10_000), true)) }
+        assertTrue((o.list().last() as CellOutput.Stream).text.length < 210_000)
+    }
+
+    @Test fun aFigureShownAgainIsReplaced() {
+        val o = Outputs()
+        repeat(3) { o.add(PythonEvent.Plot(plot)) }
+        assertEquals(1, o.list().size)
     }
 }

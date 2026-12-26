@@ -54,6 +54,8 @@ def test_tables_formulas_and_matplotlib_figures(session):
     v = r.all("value")[0]
     assert v["table"] == {"columns": ["n", "v", "s"], "index": ["0", "1"], "rows": [[1, 0.5, "a"], [2, "nan", "b"]], "total": [2, 3]}
     assert "0.5" in v["text"]
+    mixed = session.cell("pd.DataFrame({'n': [1], 'v': [0.5]})").all("value")[0]["table"]["rows"][0]
+    assert [type(v) for v in mixed] == [int, float]
     big = session.cell("display(pd.Series(range(1000), name='k'))").all("value")[0]["table"]
     assert len(big["rows"]) == 200 and big["total"] == [1000, 1] and big["columns"] == ["k"]
     assert session.cell("import matplotlib.pyplot as plt\nplt.plot([1, 2]);").all("image")

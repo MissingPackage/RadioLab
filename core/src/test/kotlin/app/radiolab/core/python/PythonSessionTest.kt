@@ -4,6 +4,8 @@ import app.radiolab.core.I18n
 import app.radiolab.core.Language
 import app.radiolab.core.code.Example
 import app.radiolab.core.code.Workspace
+import app.radiolab.core.notebook.CellOutput
+import app.radiolab.core.notebook.Outputs
 import app.radiolab.core.python.PythonEvent.Failure
 import app.radiolab.core.python.PythonEvent.Finished
 import app.radiolab.core.python.PythonEvent.InputRequested
@@ -181,5 +183,69 @@ class PythonSessionTest {
         val silent = PythonSession(connector("/bin/true")) { events += it }
         silent.start()
         until<StartFailed>()
+    }
+
+    private fun cell(code: String, count: Int = 1, id: String = "a") {
+        session.run(RunRequest(RunMode.CELL, code, folder.root.path, folder.root.path + "/n.ipynb", cell = id, count = count))
+    }
+
+    private fun collected(events: List<PythonEvent>, into: Outputs = Outputs()) = into.also { events.forEach(it::add) }
+
+    @Test fun aCellShowsTextTablesAndErrorsInOrder() {
+        cell("import pandas as pd\nprint('a')\ndisplay(pd.DataFrame({'n': [1, 2], 'v': [0.5, 1.5]}))\nprint('b')\n1 / 0", count = 4)
+        val o = collected(until<Finished>()).list()
+        assertEquals("a\n", (o[0] as CellOutput.Stream).text)
+        val t = (o[1] as CellOutput.Value).table!!
+        assertEquals(listOf(listOf(1L, 0.5), listOf(2L, 1.5)), t.rows)
+        assertTrue(t.whole)
+        assertEquals("b\n", (o[2] as CellOutput.Stream).text)
+        assertEquals("cell 4" to 5, (o[3] as CellOutput.Failure).place)
+        assertEquals("  cell 4, line 5", (o[3] as CellOutput.Failure).trace.first())
+    }
+
+    private val controls = """
+        import time
+        from radiolab import widgets
+        calls = 0
+        @widgets.interact(x=(0, 100))
+        def show(x):
+            global calls
+            calls += 1
+            if x == 99: time.sleep(60)
+            print("x is", x)
+    """.trimIndent()
+
+    @Test fun movingAControlReplacesItsResults() {
+        cell(controls)
+        val o = collected(until<Finished>())
+        val c = o.list().single() as CellOutput.Controls
+        assertEquals(50.0, c.controls.single().value)
+        assertEquals("x is 50\n", (c.outputs.single() as CellOutput.Stream).text)
+        val group = c.group!!
+        session.interact(group, folder.root.path, mapOf("x" to 7.0))
+        o.moved(group, mapOf("x" to 7.0))
+        val again = until<Finished>()
+        assertEquals(group, (again.first { it is PythonEvent.Started } as PythonEvent.Started).group)
+        val now = collected(again, o).list().single() as CellOutput.Controls
+        assertEquals("x is 7\n", (now.outputs.single() as CellOutput.Stream).text)
+        assertEquals(7.0, now.controls.single().value)
+    }
+
+    @Test fun onlyTheLatestPositionCounts() {
+        cell(controls)
+        val group = (collected(until<Finished>()).list().single() as CellOutput.Controls).group!!
+        val start = System.nanoTime()
+        // The first value would take a minute: the ones that follow make it useless.
+        session.interact(group, folder.root.path, mapOf("x" to 99.0))
+        for (x in 1..30) session.interact(group, folder.root.path, mapOf("x" to x.toDouble()))
+        assertEquals(RunOutcome.STOPPED, until<Finished>().outcome)
+        assertEquals("x is 30\n", until<Finished>().output)
+        assertTrue((System.nanoTime() - start) / 1e9 < 5)
+        // A cell waits for the function to end and is not lost.
+        session.interact(group, folder.root.path, mapOf("x" to 5.0))
+        cell("calls", id = "b")
+        until<Finished>()
+        assertEquals("4", until<Finished>().filterIsInstance<Value>().single().text)
+        assertEquals(1, processes)
     }
 }
