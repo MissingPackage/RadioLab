@@ -19,6 +19,8 @@ Errors are `FlipperError`, with a `code` such as "not_found", "exists", "busy", 
 
 from collections import namedtuple
 
+import numpy as np
+
 from radiolab_host import bridge
 
 __all__ = ["FlipperError", "File", "Space", "Battery", "Storage", "Flipper", "connect"]
@@ -159,6 +161,24 @@ class Flipper:
     def app_running(self):
         """True while an app is open on the Flipper."""
         return self._call("running")[0]
+
+    def screen(self):
+        """What the display shows now: an array of True for the dark points, by rows. Draw it with `plot.heatmap(screen[::-1])`."""
+        size, data = self._call("screen")
+        return np.frombuffer(data, np.uint8).reshape(size["height"], size["width"]).astype(bool)
+
+    def script(self, file):
+        """A script of the project, to be uploaded and run on the Flipper: see `radiolab.experiment`."""
+        from .experiment import Script
+        return Script(self, file)
+
+    def reconnect(self, timeout=20.0):
+        """Opens the connection again after it was lost."""
+        try:
+            self.disconnect()
+        except FlipperError:
+            pass
+        self._number = bridge.call("flipper.connect", name=self.address, timeout=float(timeout))[0]["flipper"]
 
     def disconnect(self):
         """Closes the connection. Doing it twice does no harm."""

@@ -3,11 +3,13 @@ package app.radiolab.core.flipper
 import app.radiolab.core.ble.LinkException
 import app.radiolab.core.tr
 import java.security.MessageDigest
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 
 class FlipperFile(val name: String, val folder: Boolean, val size: Long)
 
@@ -63,6 +65,11 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
         private set
     @Volatile var onAppState: (Boolean) -> Unit = {}
 
+    /** Somebody follows the display, and not only for one picture. */
+    @Volatile private var live = false
+    @Volatile private var last: ScreenFrame? = null
+    @Volatile private var picture = CompletableFuture<ScreenFrame>()
+
     /** Told about every new picture between [showScreen] and [hideScreen]. */
     @Volatile var onScreen: (ScreenFrame) -> Unit = {}
     @Volatile var onClosed: (String) -> Unit = {}
@@ -91,7 +98,12 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
                 appRunning = m.fields.int(1) == 1
                 onAppState(appRunning)
             }
-            m.tag == RpcTag.SCREEN_FRAME -> onScreen(ScreenFrame(m.fields.bytes(1) ?: ByteArray(0), m.fields.int(2)))
+            m.tag == RpcTag.SCREEN_FRAME -> {
+                val frame = ScreenFrame(m.fields.bytes(1) ?: ByteArray(0), m.fields.int(2))
+                last = frame
+                picture.complete(frame)
+                if (live) onScreen(frame)
+            }
             else -> answers += m
         }
     }
@@ -281,7 +293,13 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     fun exitApp() = command(RpcTag.APP_EXIT)
 
     /** Asks for the pictures of the screen, which arrive at every change. */
+    @Synchronized
     fun showScreen() {
+        live = true
+        startScreen()
+    }
+
+    private fun startScreen() {
         try {
             command(RpcTag.SCREEN_START)
         } catch (e: FlipperException) {
@@ -290,7 +308,31 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
         }
     }
 
-    fun hideScreen() = command(RpcTag.SCREEN_STOP)
+    @Synchronized
+    fun hideScreen() {
+        live = false
+        stopScreen()
+    }
+
+    private fun stopScreen() {
+        last = null
+        command(RpcTag.SCREEN_STOP)
+    }
+
+    /** One picture of the display, as it is now. */
+    @Synchronized
+    fun screen(): ScreenFrame {
+        if (live) last?.let { return it }
+        picture = CompletableFuture()
+        startScreen()
+        try {
+            return picture.get(5, TimeUnit.SECONDS)
+        } catch (_: TimeoutException) {
+            throw FlipperException(tr("Il Flipper non manda lo schermo", "The Flipper does not send its display"), "timeout")
+        } finally {
+            if (open && !live) stopScreen()
+        }
+    }
 
     /** Presses and releases a key, as a finger would. */
     fun press(key: FlipperKey, long: Boolean = false) {

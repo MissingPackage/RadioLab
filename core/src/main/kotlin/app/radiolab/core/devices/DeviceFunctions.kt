@@ -11,6 +11,8 @@ import app.radiolab.core.flipper.FlipperClient
 import app.radiolab.core.flipper.FlipperException
 import app.radiolab.core.flipper.FlipperFile
 import app.radiolab.core.flipper.FlipperHub
+import app.radiolab.core.flipper.FlipperScripts
+import app.radiolab.core.flipper.Launch
 import app.radiolab.core.flipper.Progress
 import app.radiolab.core.python.Answer
 import app.radiolab.core.python.AppFunctions
@@ -21,6 +23,7 @@ import app.radiolab.core.python.int
 import app.radiolab.core.python.number
 import app.radiolab.core.python.obj
 import app.radiolab.core.python.text
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -38,10 +41,9 @@ class DeviceFunctions(
     private val others: AppLibrary = AppFunctions,
 ) : AppLibrary {
     private class Link(val connection: BleConnection, val name: String)
-    private class Flipper(val client: FlipperClient, val address: String, val name: String, val owner: Any) {
-        /** What the program itself has put on the device, which it may change again without asking. */
-        val created = HashSet<String>()
-    }
+
+    /** [created] is what the program itself has put on the device, which it may change again without asking. */
+    private class Flipper(val client: FlipperClient, val address: String, val name: String, val owner: Any, val created: MutableSet<String>)
 
     /** What the current program has opened. */
     private class Opened {
@@ -49,6 +51,12 @@ class DeviceFunctions(
         val flippers = HashMap<Int, Flipper>()
         val streams = HashMap<Int, RecordStream>()
         val allowed = HashSet<String>()
+
+        /** By address, so that it outlives a lost connection. */
+        val created = HashMap<String, MutableSet<String>>()
+
+        /** Flippers where the program has opened the script runner. */
+        val running = HashSet<String>()
     }
 
     private val finder = DeviceFinder(radio)
@@ -127,6 +135,21 @@ class DeviceFunctions(
                 allow(o, AccessKind.START, f.name, f.address, "$app $given".trim())
                 f.client.startApp(app, given)
                 Answer(null)
+            }
+            "flipper.run_script" -> {
+                val f = flipper(o, a)
+                // The name and not the folder, which changes at every run: one question for each script is enough.
+                allow(o, AccessKind.START, f.name, f.address, "JS Runner: ${path(a).substringAfterLast('/')}")
+                synchronized(o) { o.running += f.address }
+                Answer(FlipperScripts.run(f.client, path(a)) == Launch.OPENED)
+            }
+            "flipper.close_script" -> {
+                val f = flipper(o, a)
+                if (synchronized(o) { f.address !in o.running }) throw RefusedException("This program has not started any script", "bad_argument")
+                Answer(FlipperScripts.close(f.client))
+            }
+            "flipper.screen" -> flipper(o, a).client.screen().let { s ->
+                Answer(mapOf("width" to s.width, "height" to s.height), ByteArray(s.width * s.height) { i -> if (s.dark(i % s.width, i / s.width)) 1 else 0 })
             }
             "flipper.running" -> Answer(flipper(o, a).client.appIsRunning())
 
@@ -261,7 +284,7 @@ class DeviceFunctions(
         val id = numbers.incrementAndGet()
         val owner = Any()
         // Pairing may need the user to type the code shown by the Flipper.
-        val f = Flipper(ask { hub.acquire(address, owner) }, address, t.name, owner)
+        val f = Flipper(ask { hub.acquire(address, owner) }, address, t.name, owner, synchronized(o) { o.created.getOrPut(address) { ConcurrentHashMap.newKeySet() } })
         synchronized(o) { o.flippers[id] = f }
         if (o !== opened) hub.release(address, owner)
         return mapOf("flipper" to id, "name" to t.name, "address" to address)

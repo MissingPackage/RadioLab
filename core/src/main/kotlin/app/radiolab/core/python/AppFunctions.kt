@@ -5,6 +5,10 @@ import app.radiolab.core.Language
 import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconDecoder
 import app.radiolab.core.ble.Bytes
+import app.radiolab.core.flipper.FlipperScripts
+import app.radiolab.core.mjs.MjsCheck
+import app.radiolab.core.mjs.MjsSeverity
+import app.radiolab.core.mjs.ScriptLibrary
 import app.radiolab.core.stats.Clustering
 import app.radiolab.core.subghz.Pulse
 import app.radiolab.core.subghz.PulseChannel
@@ -25,6 +29,8 @@ object AppFunctions : AppLibrary {
         "subghz.cluster" to { a, blob -> clusters(Frames.doubles(blob), a.int("groups")) },
         "subghz.protocols" to { _, _ -> protocols() },
         "subghz.synthesize" to { a, _ -> synthesize(a) },
+        "script.library" to { a, _ -> Answer((ScriptLibrary.of(a.text("name").orEmpty()) ?: throw RefusedException("The app has no script named ${a.text("name")}", "not_found")).program) },
+        "script.check" to { _, blob -> script(blob.toString(Charsets.UTF_8)) },
         "subghz.decode" to { a, blob -> decode(protocol(a), pulses(Frames.doubles(blob))) },
     )
 
@@ -53,6 +59,13 @@ object AppFunctions : AppLibrary {
             ),
         )
     }
+
+    private fun script(text: String) = Answer(
+        mapOf(
+            "loads" to FlipperScripts.loads(text),
+            "problems" to MjsCheck.check(text).problems.map { mapOf("line" to it.line, "message" to it.message, "error" to (it.severity == MjsSeverity.ERROR)) },
+        ),
+    )
 
     private fun recording(text: String): Answer {
         val file = try {

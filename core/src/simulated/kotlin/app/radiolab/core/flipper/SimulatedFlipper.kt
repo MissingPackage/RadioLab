@@ -27,6 +27,9 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
     /** Name or path under which the firmware lets the script runner be opened; null if it does not. */
     var runner: String? = "JS Runner"
     val pressed = ArrayList<FlipperKey>()
+
+    /** What an app does once started, given its arguments: nothing unless a test says otherwise. */
+    var onStart: (String) -> Unit = {}
     private var showing = false
     var damageWrites = false
 
@@ -97,6 +100,9 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
         closing.forEach { it(reason) }
         closing.clear()
     }
+
+    /** Changes the files as a script on the Flipper would, between one request and the next. */
+    fun <T> onDevice(action: () -> T): T = device.submit(action).get()
 
     fun appClosed() = device.execute { send(RpcMessage(0, 0, false, RpcTag.APP_STATE, ByteArray(0))) }
 
@@ -181,6 +187,7 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
                     done(q)
                     // Every change of the display is sent, as the firmware does.
                     if (showing) show()
+                    onStart(f.text(2))
                 }
             }
             RpcTag.SCREEN_START -> if (showing) refuse(q, RpcProblem.SCREEN_BUSY) else {

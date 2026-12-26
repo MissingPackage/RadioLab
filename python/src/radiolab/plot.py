@@ -24,7 +24,7 @@ from radiolab_host import bridge
 from .signals import Signal
 
 __all__ = [
-    "figure", "Figure", "line", "scatter", "step", "stem", "bar", "band", "histogram", "density", "ecdf", "heatmap", "waveform", "spectrum",
+    "figure", "Figure", "line", "scatter", "step", "stem", "bar", "band", "histogram", "density", "ecdf", "boxes", "heatmap", "waveform", "spectrum",
     "psd", "spectrogram", "constellation", "eye", "autocorrelation", "regression", "residuals", "roc", "ber", "live", "Live",
 ]
 
@@ -331,6 +331,37 @@ def ecdf(values, **options):
     a = np.sort(_valid(values))
     axes = _split(options, ylabel=_t("Frazione dei valori", "Fraction of the values"), ylim=(0, 1.02))
     return Figure(**axes).step(np.concatenate([[a[0]], a]), np.arange(len(a) + 1) / len(a), **options).show()
+
+
+def boxes(groups, positions=None, width=None, **options):
+    """A box for each group of values: median, quartiles, and whiskers to the farthest value within 1.5 times the height of the box. What lies beyond is drawn point by point."""
+    data = [_valid(g) for g in groups]
+    if not data:
+        raise ValueError("At least one group is needed")
+    x = _numbers(range(1, len(data) + 1) if positions is None else positions, "positions")
+    if len(x) != len(data):
+        raise ValueError(f"There are {len(data)} groups and {len(x)} positions")
+    if width is None:
+        width = 0.6 * float(np.min(np.diff(np.unique(x)))) if len(np.unique(x)) > 1 else 0.6
+    h, gap = width / 2, np.nan
+    px, py, mx, my, ox, oy = [], [], [], [], [], []
+    for c, a in zip(x, data):
+        q1, m, q3 = np.percentile(a, [25, 50, 75])
+        inside = a[(a >= q1 - 1.5 * (q3 - q1)) & (a <= q3 + 1.5 * (q3 - q1))]
+        low, high = min(inside.min(), q1), max(inside.max(), q3)
+        px += [c - h, c + h, c + h, c - h, c - h, gap, c, c, gap, c, c, gap, c - h / 2, c + h / 2, gap, c - h / 2, c + h / 2, gap]
+        py += [q1, q1, q3, q3, q1, gap, q1, low, gap, q3, high, gap, low, low, gap, high, high, gap]
+        mx += [c - h, c + h, gap]
+        my += [m, m, gap]
+        far = np.setdiff1d(a, inside)
+        ox += [c] * len(far)
+        oy += list(far)
+    f = Figure(**_split(options))
+    f._add("path", np.array(px), np.array(py), _t("quartili ed estremi", "quartiles and extremes"), "cyan")
+    f._add("path", np.array(mx), np.array(my), _t("mediana", "median"), "amber")
+    if ox:
+        f.scatter(ox, oy, label=_t("valori isolati", "outlying values"), color="violet")
+    return f.show()
 
 
 def regression(model, confidence=0.95, **options):

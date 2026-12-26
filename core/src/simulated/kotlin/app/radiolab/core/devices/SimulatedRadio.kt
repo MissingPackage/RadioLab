@@ -18,6 +18,8 @@ class SimulatedRadio(val flipper: SimulatedFlipper = SimulatedFlipper()) : LabRa
         Source("11:22:33:44:55:66", "Twin", Bytes.parseHex("020106")!!) { -80 },
         Source("11:22:33:44:55:77", "Twin", Bytes.parseHex("020106")!!) { -81 },
     )
+    /** An advertisement more, if this gives one: what a script of the Flipper transmits. */
+    @Volatile var beacon: () -> Advertisement? = { null }
     val latest = java.util.concurrent.ConcurrentHashMap<String, Advertisement>()
     override val heard get() = latest.values.toList()
     override var own = listOf(OwnDevice("My Flipper", true, listOf(flipper.address)))
@@ -39,6 +41,7 @@ class SimulatedRadio(val flipper: SimulatedFlipper = SimulatedFlipper()) : LabRa
                         latest[s.address] = if (p.rssi != null) p else Advertisement(p.address, p.name, latest[s.address]?.rssi, p.timeMillis, true, p.raw)
                         onPacket(p)
                     }
+                    beacon()?.let(onPacket)
                     if (i++ == stopAfter) return@Thread onStopped("Bluetooth was turned off")
                     Thread.sleep(20)
                 }

@@ -37,6 +37,7 @@ import app.radiolab.core.code.WorkspaceException
 import app.radiolab.core.flipper.Delivery
 import app.radiolab.core.flipper.FlipperScripts
 import app.radiolab.core.flipper.Launch
+import app.radiolab.core.mjs.ScriptLibrary
 import app.radiolab.core.mjs.JsEntry
 import app.radiolab.core.mjs.MjsCheck
 import app.radiolab.core.mjs.MjsCompletion
@@ -75,7 +76,7 @@ internal fun outgoing(services: CodeServices, state: CodeState, d: Document): Li
     val folder = d.path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
     val others = FlipperScripts.loads(text).mapNotNull { name ->
         val path = folder + name
-        val content = state.tabs.firstOrNull { it.path == path }?.text ?: try { services.workspace.readText(d.project, path) } catch (_: WorkspaceException) { null }
+        val content = state.tabs.firstOrNull { it.path == path }?.text ?: try { services.workspace.readText(d.project, path) } catch (_: WorkspaceException) { null } ?: ScriptLibrary.of(name)?.program
         content?.let { OutgoingFile(FlipperScripts.path(d.project, path), it.toByteArray()) }
     }
     return listOf(OutgoingFile(FlipperScripts.path(d.project, d.path), text.toByteArray())) + others
