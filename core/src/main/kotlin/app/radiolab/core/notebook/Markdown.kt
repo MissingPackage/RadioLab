@@ -30,7 +30,8 @@ object Markdown {
     private val RULE = Regex("\\s{0,3}([-*_])(\\s*\\1){2,}\\s*")
     private val IMAGE = Regex("\\s*!\\[([^\\]]*)]\\(([^)\\s]+)[^)]*\\)\\s*")
     private val SEPARATOR = Regex("\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*")
-    private val ENVIRONMENT = Regex("\\s*\\\\begin\\{(equation|align|gather)\\*?}")
+    // Android refuses a closing brace without a backslash, which Java accepts.
+    private val ENVIRONMENT = Regex("\\s*\\\\begin\\{(equation|align|gather)\\*?\\}")
 
     fun parse(source: String): List<Block> = blocks(source.replace("\t", "    ").lines())
 
@@ -67,7 +68,7 @@ object Markdown {
                     flush()
                     val body = StringBuilder(t)
                     while ("\\end{" !in body && i + 1 < lines.size) body.append('\n').append(lines[++i])
-                    out += Block.Formula(body.toString().replace(Regex("\\\\(begin|end)\\{equation\\*?}"), "").trim())
+                    out += Block.Formula(body.toString().replace(Regex("\\\\(begin|end)\\{equation\\*?\\}"), "").trim())
                     i++
                 }
                 RULE.matches(line) -> { flush(); out += Block.Rule; i++ }
