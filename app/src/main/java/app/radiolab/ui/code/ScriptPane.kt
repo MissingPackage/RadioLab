@@ -146,7 +146,7 @@ private fun Steps(state: CodeState, d: Document) {
             desk.upload(outgoing(services, state, d))
         }
         if (files.size > 1) Small(tr("Con lo script si caricano anche: ", "Uploaded together with the script: ") + files.drop(1).joinToString { it.path.substringAfterLast('/') })
-        if (report.errors > 0) Note(tr("Il controllo ha trovato ${report.errors} errori: sul Flipper lo script si fermerebbe.", "The check found ${report.errors} errors: on the Flipper the script would stop."), NoteKind.WARNING)
+        if (report.errors > 0) Note(tr("Errori trovati dal controllo: ${report.errors}. Sul Flipper lo script si fermerebbe.", "Errors found by the check: ${report.errors}. On the Flipper the script would stop."), NoteKind.WARNING)
         val l = launch?.takeIf { it.path == main.path }
         Step(
             tr("Esegui sul Flipper", "Run on the Flipper"),

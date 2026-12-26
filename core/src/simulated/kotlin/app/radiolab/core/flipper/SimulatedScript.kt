@@ -17,10 +17,11 @@ class SimulatedScript(private val radio: SimulatedRadio) {
     @Volatile var rowsWritten = 0
     private val flipper = radio.flipper
     @Volatile private var advertisement: ByteArray? = null
+    private var heard = 0
 
     init {
         flipper.onStart = { path -> Thread({ run(path) }, "simulated-script").apply { isDaemon = true }.start() }
-        radio.beacon = { advertisement?.takeIf { !shy || !flipper.open }?.let { Advertisement("02:52:4C:00:00:02", "RadioLab", -60 + (it[24 - 1].toInt() - 25), System.currentTimeMillis(), false, it) } }
+        radio.beacon = { advertisement?.takeIf { !shy || !flipper.open }?.let { Advertisement("02:52:4C:00:00:02", "RadioLab", -60 + (it[POWER].toInt() - 25) + heard++ % 7 / 3, System.currentTimeMillis(), false, it) } }
     }
 
     private fun text(config: String, name: String) = Regex("""\b$name: "([^"]*)"""").find(config)!!.groupValues[1]
@@ -65,7 +66,9 @@ class SimulatedScript(private val radio: SimulatedRadio) {
 
         val duration = number(config, "duration") ?: 1.0
         val interval = number(config, "interval") ?: 0.1
-        csv.append("\"time_s\",\"value\"\n")
+        // The columns that the script announces: a time and one value.
+        val source = flipper.onDevice { flipper.files[path]!!.decodeToString() }
+        csv.append(Regex("""begin\([^;]*\[([^\]]*)]\);""").find(source)!!.groupValues[1].replace(" ", "")).append('\n')
         var time = 0.0
         while (time < duration - 1e-9) {
             csv.append("%.1f,%s\n".format(java.util.Locale.ROOT, time, if (csv.lines().size == 4) "" else "%.1f".format(java.util.Locale.ROOT, time * 2)))
@@ -81,5 +84,10 @@ class SimulatedScript(private val radio: SimulatedRadio) {
             if (stopped()) return end("CANCELLED", time)
         }
         end("COMPLETED", time)
+    }
+
+    private companion object {
+        /** Place of the power in the advertisement. */
+        const val POWER = 23
     }
 }

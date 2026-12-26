@@ -103,6 +103,25 @@ The **Flipper** tab has three separate buttons: save on the phone, upload to the
 
 This too follows the sources of the firmware and is tested with a simulated Flipper only.
 
+### Phone and Flipper in the same experiment
+
+Python can guide a script on the Flipper: set its parameters, start it, follow it and collect what it has measured.
+
+```python
+from radiolab import flipper, plot
+
+with flipper.connect("My Flipper") as device:
+    logger = device.script("noise_logger.js")
+    logger.configure(duration=30, interval=0.2, frequency=433_920_000)
+    logger.upload()
+    logger.run()
+    noise = logger.results()  # waits for the end
+    logger.save()             # script, parameters, raw data, firmware
+plot.line(noise.time, noise.rssi, xlabel="Time (s)", ylabel="RSSI (dBm)")
+```
+
+Two examples are ready. *Python guides the Flipper* listens to a Sub-GHz frequency. *From the Flipper to the phone* makes the Flipper transmit a small Bluetooth beacon at several powers and measures what arrives: does one decibel more at the transmitter give one decibel more at the receiver? It starts with simulated data, labelled as such, so it can be read without a Flipper.
+
 ## Installing
 
 1. On the phone, download [RadioLab.apk](../../raw/apk/RadioLab.apk).

@@ -284,7 +284,7 @@ class DeviceProgramsTest {
 
     @Test fun theExamplesWithDevicesRunInBothLanguages() {
         user.pick = "4C:FF:12:00:00:01"
-        for (language in Language.entries) for (example in Example.entries.filter { it.needsDevice }) {
+        for (language in Language.entries) for (example in listOf(Example.BLE_LIVE, Example.FLIPPER)) {
             val out = run(I18n.within(language) { example.program }.replace("DURATION = 30", "DURATION = 1"))
             if (System.getenv("SHOW_EXAMPLES") != null) println("== $example ${language.code}\n$out")
             assertTrue(out, out.isNotBlank())

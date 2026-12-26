@@ -1,9 +1,14 @@
 package app.radiolab.core.devices
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import app.radiolab.core.code.Example
 import app.radiolab.core.flipper.FlipperKey
 import app.radiolab.core.flipper.SimulatedScript
 import app.radiolab.core.mjs.MjsCheck
 import app.radiolab.core.mjs.ScriptLibrary
+import app.radiolab.core.notebook.CellKind
+import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.python.PythonEvent
 import app.radiolab.core.python.PythonSession
 import app.radiolab.core.python.RunMode
@@ -59,6 +64,26 @@ class ExperimentTest {
 
     @Test fun theScriptsOfTheAppHaveNoProblems() {
         for (s in ScriptLibrary.entries) assertEquals(s.file, emptyList<String>(), MjsCheck.check(s.program).problems.map { "${it.line}: ${it.message}" })
+    }
+
+    @Test fun theExamplesWork() {
+        for (language in Language.entries) {
+            val files = I18n.within(language) { Example.EXPERIMENT.files("Noise") }
+            assertEquals(emptyList<String>(), MjsCheck.check(files.getValue("noise_logger.js")).problems.map { "${it.line}: ${it.message}" })
+            for ((name, text) in files) File(folder.root, name).writeText(text)
+            var out = run(files.getValue("main.py").replace("DURATION = 30", "DURATION = 1"))
+            assertTrue(out, "COMPLETED" in File(folder.root, "results").walk().first { it.name == "experiment.json" }.readText())
+
+            val notebook = I18n.within(language) { Example.PROPAGATION.files("Beacon") }.getValue(Example.NOTEBOOK_FILE)
+            val cells = NotebookFile.read(notebook).cells.filter { it.kind == CellKind.CODE }.map { it.source }
+            assertTrue(cells.size > 6)
+            val quick = cells.joinToString("\n") { it.replace(Regex("SECONDS = 10 +#"), "SECONDS = 1 #").replace("-16.5, -40", "-16.5").replace("@widgets", "propagation._PROBE_TIME = propagation._PAUSE = 0.3\n@widgets") }
+            out = run(quick)
+            if (System.getenv("SHOW_EXAMPLES") != null) println(out)
+            assertTrue(out, "n = 2." in out && "1.00" !in out.substringBefore("n = 2.").takeLast(5))
+            File(folder.root, "results").deleteRecursively()
+        }
+        assertEquals("no device outside the user's own", emptyList<String>(), user.asked.filter { it.startsWith("CONNECT") })
     }
 
     @Test fun aScriptIsConfiguredUploadedRunAndRead() {

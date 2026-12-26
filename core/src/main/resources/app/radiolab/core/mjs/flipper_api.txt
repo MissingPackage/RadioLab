@@ -107,7 +107,7 @@ fn isActive(): boolean
 - True while the beacon transmits. | Vero mentre il beacon trasmette.
 fn setConfig(mac: Uint8Array, power?: number, minInterval?: number, maxInterval?: number): void
 - Chooses address, power and interval. Stop the beacon first. | Sceglie indirizzo, potenza e intervallo. Prima va fermato il beacon.
-  mac: six bytes. If the two high bits of the first byte are set (0xC0 or more) it is a random static address, right for an experiment | sei byte. Se i due bit alti del primo byte sono a uno (0xC0 o più) è un indirizzo casuale statico, adatto a un esperimento
+  mac: six bytes, which phones may show in the opposite order. The Flipper always declares them as a public address: with 0x02 at both ends they are marked as chosen by hand, not by a manufacturer | sei byte, che i telefoni possono mostrare nell'ordine opposto. Il Flipper li dichiara sempre come indirizzo pubblico: con 0x02 ai due estremi sono segnati come scelti a mano, non da un costruttore
   power: position in a table, not dBm: 0x00 is nominally -40 dBm, 0x19 is 0 dBm (the default), 0x1F is +6 dBm | posizione in una tabella, non dBm: 0x00 vale nominalmente -40 dBm, 0x19 vale 0 dBm (se manca), 0x1F vale +6 dBm
   minInterval: milliseconds, at least 20 and at most 255: larger numbers do not fit and wrap around. 50 if left out | millisecondi, almeno 20 e al massimo 255: i numeri più grandi non ci stanno e ripartono da zero. 50 se manca
   maxInterval: milliseconds, not less than minInterval, at most 255. 150 if left out | millisecondi, non meno di minInterval, al massimo 255. 150 se manca

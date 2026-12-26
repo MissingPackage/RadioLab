@@ -68,7 +68,7 @@ _ENDED = (COMPLETED, FAILED, CANCELLED)
 
 
 class ExperimentError(bridge.BridgeError):
-    """The experiment could not go on. `code` is stable: "script", "no_library", "state", "failed", "timeout", "silent", "no_results", "not_heard"."""
+    """The experiment could not go on. `code` is stable: "script", "no_library", "state", "failed", "no_results", "not_heard"."""
 
 
 class Results(Data):

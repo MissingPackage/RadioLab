@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.4.0
+
+### Added
+- **Experiments made of two programs**, one in Python on the phone and a script on the Flipper. `device.script("file.js")` sets the parameters, uploads, starts, follows, cancels and collects the results of a script, and `save` keeps everything about a run: script, parameters, raw results, firmware, versions.
+  - Every run has its own identifier and its own folders, so nothing is overwritten. `clean` deletes only that run.
+  - If Bluetooth drops, the script goes on and the phone finds it again. `experiment.recover` collects the results of a run even after the app was closed.
+  - If the firmware does not let the phone start scripts, the experiment waits for you to start it by hand.
+- `radiolab.js`, a small library for the scripts that take part in an experiment, uploaded by the app when needed.
+- **Propagation of a beacon**, the first complete experiment: the Flipper transmits a Bluetooth beacon at several powers, the phone measures how much of it arrives. Received power over time, histograms, densities, box plots, a straight line with its uncertainty, residuals and autocorrelation. It can be tried first on simulated data, which are labelled as such. Trials at several distances give the path loss exponent.
+- Two examples: *Python guides the Flipper* and *From the Flipper to the phone*.
+- `plot.boxes`, and `screen()` for a Flipper: its display as an array.
+
+### Fixed
+- The guide and the beacon script said that the address of a beacon started by a script could be random. The firmware always declares it public.
+
+The scripts were run with the mJS interpreter compiled for a computer, and the experiments against a simulated Flipper and a simulated radio. None of this has been tried on a real Flipper yet.
+
 ## 2.3.0
 
 ### Added

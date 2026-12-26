@@ -1,6 +1,6 @@
 # Implementation status
 
-State at version 2.3.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
+State at version 2.4.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
 
 ## Code section
 
@@ -23,7 +23,8 @@ State at version 2.3.0. "Emulator" means that an automatic test exercises the re
 | `radiolab.flipper`: information, battery, files, apps | done | simulated Flipper; **not yet with a real one** |
 | `radiolab.devices`, `radiolab.archive` | done | computer, emulator |
 | Questions before a program touches a device | done | computer, emulator |
-| `radiolab.experiment` | not started | 2.4 |
+| `radiolab.experiment`: parameters, start, progress, cancellation, results, recovery of a script on the Flipper | done | simulated Flipper; the scripts with the mJS interpreter compiled for a computer; **not yet with a real one** |
+| `radiolab.propagation`: beacon at several powers, analysis, simulated data | done | computer, simulated Flipper and radio; **not yet with a real one** |
 | JavaScript for the Flipper: check, suggestions, parameters, guide | done | computer; the verdicts on the grammar were compared with the mJS interpreter compiled for a computer |
 | Upload to the Flipper, run, instructions to start by hand | done | simulated Flipper, computer and emulator; **not yet with a real one** |
 | Live display and keys of the Flipper | done | simulated Flipper; **not yet with a real one**, vertical orientation included |
@@ -39,6 +40,11 @@ State at version 2.3.0. "Emulator" means that an automatic test exercises the re
 - One program at a time, and one connection to each Flipper, shared by programs and screens.
 - Suggestions for Python do not know the type of variables. Those for the Flipper follow the first value of a variable.
 - A script on the Flipper cannot send its output to the phone, and the Flipper does not report how it ended. What it prints is visible on the live display; data have to go through a file.
+- During an experiment the phone knows how a script is doing from a file that the script writes. A script that stops with an error says nothing, and is taken as failed after 20 seconds without news.
+- The scripts have no clock: the time they write is the sum of their waits, a little less than the true one. The experiment on propagation uses the clock of the phone.
+- If the Flipper refuses to start a beacon, its firmware may leave the script runner blocked. Closing it with the Back key, or restarting the Flipper, may be needed.
+- The number of packets received is not a loss rate: the phone listens only part of the time, and nobody counts what the Flipper transmits.
+- The powers of the beacon are the nominal ones of the chip. What leaves the antenna is not known.
 - The check of the scripts knows version 1.0 of the JavaScript SDK. Alternative firmwares add or remove modules: a script without problems here may still stop on the Flipper.
 - Packages written in C cannot be added on the phone; `pip` is not available. Modules in pure Python can be copied into a project.
 - The interpreter is isolated from crashes, not from malicious code: see [ARCHITECTURE.md](ARCHITECTURE.md#python).

@@ -59,6 +59,25 @@ A question that waits does not count towards the time limit, and stopping the pr
 
 A script is started by asking the Flipper to open its *JS Runner* on the file. The runner does not speak the remote control protocol. The phone knows that it opened, and by asking periodically that it is still open. It does not know whether the script succeeded, and the interface says no more than that.
 
+### Experiments of two programs
+
+`radiolab.experiment` (Python) guides a script on the Flipper. Between the two there are only files, because a script can neither print to the phone nor receive messages:
+
+| File | Written by | Content |
+|---|---|---|
+| `config.js` | phone | identifier of the run, folder, parameters. It is JavaScript, since mJS cannot read JSON |
+| `status.json` | script | state, rows written, seconds, message; rewritten about every two seconds |
+| `results.csv` | script | one row at a time, only appended |
+| `stop` | phone | its presence asks the script to end |
+
+The script goes to `/ext/apps/Scripts/RadioLab/runs/<id>`, its results to `/ext/apps_data/radiolab/<id>`. `radiolab.js` (`core/mjs/library`) hides these files from the script. It tries again when a file is in use, which happens when the phone is reading it.
+
+The state shown to the user comes from `status.json`: the phone never deduces success from the fact that the script runner is still open. No news for `silence` seconds means failure, and the display of the Flipper is kept as evidence. A lost connection is not a failure: the phone connects again and goes on reading.
+
+In `radiolab.propagation` the beacon carries the tag of the run and the number of the step, so the phone knows from the packet itself at which power it was sent, with no need for the two clocks to agree. The phone first tries to listen while connected. If no packet arrives, it disconnects during the measurement and collects the results afterwards.
+
+`SimulatedScript.kt` plays the part of the two scripts in the tests: it reads the same files and writes the same ones.
+
 ### Notebooks
 
 A cell is one more way of running code (`RunMode.CELL`): the host keeps a namespace for each notebook. `Outputs.kt` turns the events of a run into the results of the cell, `Notebook.kt` reads and writes them as `.ipynb`. Results that Jupyter does not know, such as interactive plots, are stored twice: in the app's own type, and as SVG, HTML or text for other programs. Whatever the app does not know in a file is kept as it was.

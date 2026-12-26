@@ -2,8 +2,8 @@
 let beacon = require("blebeacon");
 let notify = require("notification");
 
-// Six bytes of our choice. 0xC0 at the beginning marks an address made up by hand.
-let address = Uint8Array([0xC0, 0x52, 0x4C, 0x41, 0x42, 0x01]);
+// Six bytes of our choice. 0x02 at both ends marks an address made up by hand.
+let address = Uint8Array([0x02, 0x52, 0x4C, 0x41, 0x42, 0x02]);
 
 // The advertisement, part by part: length, type, content.
 let data = [

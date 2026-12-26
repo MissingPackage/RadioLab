@@ -2,8 +2,8 @@
 let beacon = require("blebeacon");
 let notify = require("notification");
 
-// Sei byte a scelta nostra. 0xC0 all'inizio dice che l'indirizzo è inventato.
-let address = Uint8Array([0xC0, 0x52, 0x4C, 0x41, 0x42, 0x01]);
+// Sei byte a scelta nostra. 0x02 ai due estremi dice che l'indirizzo è inventato.
+let address = Uint8Array([0x02, 0x52, 0x4C, 0x41, 0x42, 0x02]);
 
 // L'annuncio, una parte per volta: lunghezza, tipo, contenuto.
 let data = [

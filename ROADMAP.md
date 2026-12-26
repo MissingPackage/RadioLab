@@ -10,8 +10,8 @@ RadioLab is growing from an interactive course into a programmable lab: Python o
 | 2.1 | Notebooks with cells, widgets, persistence and `.ipynb` export | released |
 | 2.2 | Python access to BLE scanning and GATT, live acquisition, RPC client for the Flipper over BLE | released |
 | 2.3 | JavaScript editor with the mJS documentation, deployment to the Flipper, file management, live display | released |
-| 2.4 | Experiments that coordinate phone and Flipper, first one on BLE propagation | next |
-| 2.5 | Advanced plots, educational notebooks, reproducible exports, performance | planned |
+| 2.4 | Experiments that coordinate phone and Flipper, first one on BLE propagation | released |
+| 2.5 | Advanced plots, educational notebooks, reproducible exports, performance | next |
 
 What exists today, piece by piece, is in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 

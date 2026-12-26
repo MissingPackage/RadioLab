@@ -426,6 +426,7 @@ class CodeState {
         fontSize = preferences.get(FONT)?.toIntOrNull()?.coerceIn(FONT_SIZES) ?: fontSize
         wrap = preferences.get(WRAP) == "true"
         timeLimit = preferences.get(TIME_LIMIT)?.toIntOrNull() ?: 0
+        if (project != null) return // Another section of the app has already opened one.
         val s = try {
             Json.parseObject(preferences.get(SESSION) ?: return)
         } catch (_: IllegalArgumentException) {
