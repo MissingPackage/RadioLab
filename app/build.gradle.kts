@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.chaquopy)
 }
 
 android {
@@ -17,6 +18,8 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Every architecture carries its own copy of Python and its packages: published APKs hold one, chosen with -Pabi.
+        ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a,x86_64").split(",") }
     }
 
     signingConfigs {
@@ -58,6 +61,15 @@ android {
     }
 }
 
+chaquopy {
+    defaultConfig {
+        // The newest Python with SciPy, pandas and Matplotlib built for Android: see ARCHITECTURE.md.
+        version = "3.10"
+        pip { install("-r", "../python/requirements.txt") }
+    }
+    sourceSets { getByName("main") { srcDir("../python/src") } }
+}
+
 dependencies {
     implementation(project(":core"))
     implementation(platform(libs.compose.bom))
@@ -70,6 +82,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.sora.editor)
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)

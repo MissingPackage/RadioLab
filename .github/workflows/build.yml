@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
@@ -19,13 +19,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # Chaquopy compiles the scripts with the same Python version the app carries.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.10"
       - uses: gradle/actions/setup-gradle@v6
       - name: Test the maths core and the parsers
         run: ./gradlew :core:test
       - name: Lesson tests, build and lint
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug -Pabi=arm64-v8a
       - name: Prepare the APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk RadioLab.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk RadioLab.apk
+          ls -l RadioLab.apk
+          unzip -lv RadioLab.apk | sort -k3 -n -r | head -40
       - uses: actions/upload-artifact@v7
         with:
           name: RadioLab

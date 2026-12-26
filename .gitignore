@@ -7,3 +7,6 @@ local.properties
 captures/
 *.apk
 *.aab
+__pycache__/
+.pytest_cache/
+.venv/
