@@ -15,16 +15,25 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.text.font.FontFamily
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.radiolab.code.ServiceConnector
 import app.radiolab.core.code.Example
+import app.radiolab.core.devices.DeviceFunctions
+import app.radiolab.core.devices.MemoryArchive
+import app.radiolab.core.devices.ScriptedUser
 import app.radiolab.core.devices.SimulatedRadio
 import app.radiolab.core.flipper.FlipperHub
 import app.radiolab.core.flipper.FlipperKey
 import app.radiolab.core.flipper.FlipperScripts
+import app.radiolab.core.flipper.SimulatedScript
+import app.radiolab.core.notebook.CellOutput
+import app.radiolab.core.python.RunOutcome
 import app.radiolab.core.tr
 import app.radiolab.ui.AppState
 import app.radiolab.ui.Place
@@ -32,12 +41,17 @@ import app.radiolab.ui.Preferences
 import app.radiolab.ui.RadioLabApp
 import app.radiolab.ui.Services
 import app.radiolab.ui.ble.BleTool
+import app.radiolab.ui.code.CodeServices
 import app.radiolab.ui.code.CodeView
+import app.radiolab.ui.code.PythonLab
 import app.radiolab.ui.devices.ProgramGate
 import app.radiolab.ui.flipper.FlipperDesk
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.RadioLabTheme
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -66,7 +80,9 @@ class FlipperToolTest {
 
     @Before fun show() {
         val s = (compose.activity.application as RadioLabApplication).services
-        services = Services(s.scanner, s.gatt, s.peripheral, s.experiments, s.files, s.registry, s.sessions, preferences, s.code, gate, desk)
+        val python = PythonLab(ServiceConnector(compose.activity.application), DeviceFunctions(radio, ScriptedUser(), MemoryArchive()), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+        val code = CodeServices(s.code.workspace, python, s.code.transfer, s.code.editor, s.code.decodeImage)
+        services = Services(s.scanner, s.gatt, s.peripheral, s.experiments, s.files, s.registry, s.sessions, preferences, code, gate, desk)
         compose.setContent {
             RadioLabTheme(FontFamily.Monospace) {
                 Box(Modifier.fillMaxSize().background(Lab.Background).safeDrawingPadding()) { RadioLabApp(state, services, "test") { _, _ -> } }
@@ -127,6 +143,58 @@ class FlipperToolTest {
         tap(hasContentDescription(tr("Indietro sul Flipper", "Back on the Flipper")))
         compose.waitUntil(15_000) { desk.launch.value?.open == false }
         assertEquals(listOf(FlipperKey.BACK), flipper.pressed)
+    }
+
+    /** A project like the ones of the app, with the shorter times that a test can afford. */
+    private fun open(example: Example, name: String, shorter: (String) -> String) {
+        services.code.workspace.create(name, example.files(name).mapValues { shorter(it.value) })
+        compose.runOnUiThread {
+            state.place = Place.CODE
+            state.code.open(services.code, preferences, name)
+        }
+        compose.waitUntil(5000) { state.code.active != null }
+        // The session of the app and the one of this test share the process of Python.
+        (compose.activity.application as RadioLabApplication).services.code.python.restart()
+    }
+
+    private fun waitForPython() {
+        val lab = services.code.python
+        compose.waitUntil(180_000) { lab.last.value != null && !lab.busy }
+        Thread.sleep(200)
+    }
+
+    @Test fun aProgramGuidesAScript() {
+        SimulatedScript(radio)
+        open(Example.EXPERIMENT, "Noise") { it.replace("DURATION = 30", "DURATION = 1") }
+        tap(tr("Esegui", "Run"))
+        waitForPython()
+        val lab = services.code.python
+        assertEquals(lab.console.value.lines.joinToString("\n") { it.text }, RunOutcome.DONE, lab.last.value!!.outcome)
+        assertEquals(2, lab.outputs.value.size)
+        assertEquals("JS Runner", flipper.started.single().first)
+        val saved = services.code.workspace.files("Noise").map { it.path }
+        assertTrue("$saved", saved.any { it.endsWith("experiment.json") } && saved.any { it.endsWith("results.csv") })
+        compose.runOnUiThread { state.code.view = CodeView.PLOTS; state.code.side = CodeView.PLOTS }
+        shot("experiment")
+        lab.restart()
+    }
+
+    @Test fun theNotebookOnPropagationMeasuresABeacon() {
+        SimulatedScript(radio)
+        // The file is JSON: its line breaks are escaped, what is replaced here has none.
+        open(Example.PROPAGATION, "Beacon") { it.replace(Regex("SECONDS = 10 "), "SECONDS = 1 ").replace("-16.5, -40", "-16.5") }
+        val notebook = state.code.active!!.notebook!!
+        compose.runOnUiThread { notebook.runAll() }
+        compose.waitUntil(20_000) { notebook.running }
+        compose.waitUntil(240_000) { !notebook.running }
+        val failures = notebook.cells.flatMap { it.outputs }.filterIsInstance<CellOutput.Failure>().map { it.kind + ": " + it.message }
+        assertEquals(emptyList<String>(), failures)
+        val plots = notebook.cells.sumOf { c -> c.outputs.count { it is CellOutput.Plot } }
+        assertTrue("$plots plots", plots >= 6)
+        val boxes = notebook.cells.indexOfLast { c -> c.outputs.any { it is CellOutput.Plot && it.spec.title.startsWith(tr("RSSI a ogni potenza", "RSSI at each power")) } }
+        compose.onNodeWithTag("cells").performScrollToIndex(boxes)
+        shot("propagation")
+        services.code.python.restart()
     }
 
     @Test fun problemsLeadToTheirLine() {
