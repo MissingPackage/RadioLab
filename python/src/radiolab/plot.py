@@ -90,6 +90,7 @@ class Figure:
         self._series = []
         self._guides = []
         self._heat = None
+        self._shown = False
 
     def __enter__(self):
         return self
@@ -125,6 +126,7 @@ class Figure:
             upper = _numbers(upper, "upper")
             if len(upper) != len(x):
                 raise ValueError("The two edges of the band have different lengths")
+        self._shown = False
         self._series.append({"draw": draw, "x": x, "y": y, "upper": upper, "label": str(label or ""), "color": color, "reduced": reduced, **more})
         return self
 
@@ -152,11 +154,13 @@ class Figure:
 
     def vline(self, x, label=""):
         """Vertical dashed line with a label."""
+        self._shown = False
         self._guides.append({"value": float(x), "label": str(label), "vertical": True})
         return self
 
     def hline(self, y, label=""):
         """Horizontal dashed line with a label."""
+        self._shown = False
         self._guides.append({"value": float(y), "label": str(label), "vertical": False})
         return self
 
@@ -185,6 +189,7 @@ class Figure:
             raise ValueError("The map contains no valid values")
         lo = float(finite.min() if low is None else low)
         hi = float(finite.max() if high is None else high)
+        self._shown = False
         self._heat = {"x": x, "y": y, "z": a, "label": str(label), "low": lo, "high": hi if hi > lo else lo + 1}
         return self
 
@@ -219,6 +224,7 @@ class Figure:
             h = self._heat
             header["heat"] = {"x": put(h["x"]), "y": put(h["y"]), "z": put(h["z"]), "label": h["label"], "low": h["low"], "high": h["high"]}
         bridge.emit(header, b"".join(parts))
+        self._shown = True
         return self
 
 

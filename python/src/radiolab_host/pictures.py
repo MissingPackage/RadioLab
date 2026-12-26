@@ -14,13 +14,16 @@ def _title(figure):
     return next((t for t in titles if t), "")
 
 
+def send(figure):
+    buffer = io.BytesIO()
+    figure.savefig(buffer, format="png", dpi=max(150, figure.dpi))
+    width, height = figure.get_size_inches()
+    bridge.emit({"type": "image", "mime": "image/png", "aspect": float(width / height), "title": _title(figure)}, buffer.getvalue())
+
+
 class FigureManager(FigureManagerBase):
     def show(self):
-        buffer = io.BytesIO()
-        figure = self.canvas.figure
-        figure.savefig(buffer, format="png", dpi=max(150, figure.dpi))
-        width, height = figure.get_size_inches()
-        bridge.emit({"type": "image", "mime": "image/png", "aspect": float(width / height), "title": _title(figure)}, buffer.getvalue())
+        send(self.canvas.figure)
 
 
 class FigureCanvas(FigureCanvasAgg):

@@ -27,6 +27,9 @@ class Recorder:
         json.dumps(header, allow_nan=False)  # Numbers JSON cannot hold would be lost on the way.
         self.shown.append((header, blob))
 
+    def show_controls(self, group):
+        return False
+
     def send(self, header, blob=b""):
         self.calls.append((header, blob))
         value, data = self.answers[header["name"]]
@@ -81,6 +84,21 @@ class Session:
     def run(self, code, mode="file", name="main.py"):
         self.start(code, mode, name)
         return Result(self.until("finished"))
+
+    def cell(self, code, cell="a", name="n.ipynb"):
+        """Runs a cell of a notebook."""
+        self.number += 1
+        self.channel.send({
+            "type": "run", "run": self.number, "mode": "cell", "code": code, "project": self.folder,
+            "path": os.path.join(self.folder, name), "cell": cell, "count": self.number,
+        })
+        return Result(self.until("finished"))
+
+    def move(self, group, values):
+        """Sends new values for the controls of a cell, without waiting."""
+        self.number += 1
+        self.channel.send({"type": "run", "run": self.number, "mode": "widget", "group": group, "values": values, "project": self.folder})
+        return self.number
 
     def close(self):
         self.process.stdin.close()

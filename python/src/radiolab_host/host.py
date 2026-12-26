@@ -14,12 +14,13 @@ import time
 import traceback
 import types
 
-from . import bridge, inspection
+from . import bridge, display, inspection
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _FLUSH_SECONDS = 0.04
 _FLUSH_CHARS = 8192
 _real_sleep = time.sleep
+_ORDERED = {"plot", "image", "value", "controls", "area", "error"}
 
 
 class _Stream(io.TextIOBase):
@@ -86,6 +87,11 @@ class Host:
         self._console_count = 0
         self._projects = set()
         self._namespace = None
+        # Variables of the notebooks, by path: each has its own, and running a file does not touch them.
+        self._notebooks = {}
+        self._groups = {}
+        self._cell = None
+        self._in_area = False
         self._thread = threading.Thread(target=self._work, name="python", daemon=True)
 
     # Life of the process
@@ -97,6 +103,7 @@ class Host:
         self._err = _Stream(self, "stderr")
         sys.stdout, sys.stderr, sys.stdin = self._out, self._err, _Input(self)
         builtins.input = self._input
+        builtins.display = self.display
         time.sleep = self._sleep
         os.environ.setdefault("MPLBACKEND", "module://radiolab_host.pictures")
         os.environ.setdefault("MPLCONFIGDIR", os.path.join(self.home, "matplotlib"))
@@ -140,6 +147,13 @@ class Host:
         if kind == "run":
             self._run(job)
         elif kind == "reset":
+            notebook = job.get("notebook")
+            if notebook is None:
+                self._notebooks.clear()
+                self._groups.clear()
+            else:
+                self._notebooks.pop(notebook, None)
+                self._groups = {n: g for n, g in self._groups.items() if g[1][0] != notebook}
             self._fresh_namespace(None)
             self._forget_modules()
             self.emit({"type": "variables", "variables": []})
@@ -150,6 +164,10 @@ class Host:
 
     def emit(self, header, blob=b""):
         header.setdefault("run", self._last_run)
+        if header["type"] in _ORDERED:
+            # What was printed before a plot must arrive before it.
+            self._out.flush()
+            self._err.flush()
         self.channel.send(header, blob)
 
     # Running code
@@ -180,14 +198,21 @@ class Host:
                 status = "stopped"
         seconds = time.perf_counter() - start
         try:
-            self.emit({"type": "variables", "variables": inspection.variables(self._namespace)})
+            # Moving a control repeats many times a second: the list can wait.
+            if job["mode"] != "widget":
+                self.emit({"type": "variables", "variables": inspection.variables(self._namespace)})
         finally:
             self.emit({"type": "finished", "status": status, "seconds": seconds, "memory": inspection.memory()})
 
     def _attempt(self, job, project):
+        self._cell = None
+        self._in_area = False
         try:
             try:
-                self._execute(job, project)
+                if job["mode"] == "widget":
+                    self._widget(job, project)
+                else:
+                    self._execute(job, project)
             finally:
                 self._out.flush()
                 self._err.flush()
@@ -203,14 +228,17 @@ class Host:
             return "ok"
         return "error"
 
-    def _execute(self, job, project):
-        code = job["code"]
-        mode = job["mode"]
+    def _enter(self, project):
         if project:
             self._projects.add(project)
             os.makedirs(project, exist_ok=True)
             os.chdir(project)
             sys.path[:] = [project] + [p for p in sys.path if p not in self._projects and p != ""]
+
+    def _execute(self, job, project):
+        code = job["code"]
+        mode = job["mode"]
+        self._enter(project)
         if mode == "file":
             path = job["path"]
             self._forget_modules()
@@ -223,10 +251,22 @@ class Host:
             linecache.cache[path] = (len(code), None, code.splitlines(True), path)
             exec(compile(code, path, "exec", dont_inherit=True), self._namespace)
             return
+        if mode == "cell":
+            self._use_notebook(job["path"])
+            self._cell = (job["path"], job["cell"])
+            # The controls made by the previous run of the cell go away with its output.
+            for number in [n for n, (_, cell) in self._groups.items() if cell == self._cell]:
+                del self._groups[number]
+            self._pieces(code, f"<cell {job['count']}>")
+            display.open_figures()
+            return
         # Selections and console lines work on the variables left by the last run.
         self._console_count += 1
         # A numbered part has its lines at the same height as in the file: errors can point there.
-        name = job["path"] if job.get("numbered") else f"<{mode} {self._console_count}>"
+        self._pieces(code, job["path"] if job.get("numbered") else f"<{mode} {self._console_count}>")
+
+    def _pieces(self, code, name):
+        """Runs a part of a program on the current variables and shows the value of its last expression."""
         lines = code.splitlines(True)
         linecache.cache[name] = (len(code), None, lines, name)
         tree = ast.parse(code, name)
@@ -236,8 +276,63 @@ class Host:
             value = eval(compile(ast.Expression(last.value), name, "eval", dont_inherit=True), self._namespace)
             if value is not None:
                 self._namespace["_"] = value
-                self._out.flush()
-                self.emit({"type": "value", "text": inspection.full_repr(value)})
+                self.display(value)
+
+    def display(self, *values):
+        """Shows values as the last line of a cell does: tables, formulas and figures in their own form."""
+        for value in values:
+            shown = display.describe(value)
+            if shown is not None:
+                self.emit(shown)
+
+    # Notebooks
+
+    def _use_notebook(self, path):
+        module = self._notebooks.get(path)
+        if module is None:
+            self._fresh_namespace(None)
+            self._notebooks[path] = sys.modules["__main__"]
+        else:
+            sys.modules["__main__"] = module
+            self._namespace = module.__dict__
+
+    def show_controls(self, group):
+        """Called by `radiolab.widgets`. Only a cell has a place for controls, and not inside other controls."""
+        if self._cell is None or self._in_area or threading.get_ident() != self._thread.ident:
+            return False
+        self._groups[group.id] = (group, self._cell)
+        self.emit({"type": "controls", "group": group.id, "controls": group.describe()})
+        self._in_group(group, {})
+        return True
+
+    def _widget(self, job, project):
+        found = self._groups.get(job["group"])
+        if found is None:
+            return
+        self._enter(project)
+        group, (path, _) = found
+        self._use_notebook(path)
+        self._in_group(group, job["values"])
+
+    def _in_group(self, group, values):
+        """Runs the function of a group of controls: what it shows replaces what it showed before."""
+        self.emit({"type": "area", "group": group.id})
+        self._in_area = True
+        whole = False
+        try:
+            try:
+                value = group.call(values)
+                if value is not None:
+                    self.display(value)
+                display.open_figures()
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except BaseException as e:  # noqa: B036 - shown in its place, the controls stay usable
+                self.emit(self._describe(e))
+            whole = True
+        finally:
+            self._in_area = False
+            self.emit({"type": "area", "group": None, "whole": whole})
 
     def _fresh_namespace(self, path):
         module = types.ModuleType("__main__")

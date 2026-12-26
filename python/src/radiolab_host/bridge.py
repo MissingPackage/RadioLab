@@ -36,6 +36,11 @@ def emit(header, blob=b""):
         _host.emit(header, blob)
 
 
+def show_controls(group):
+    """Shows the controls of `radiolab.widgets.interact` and runs its function. False outside a notebook."""
+    return _host is not None and _host.show_controls(group)
+
+
 def call(name, blob=b"", **arguments):
     """Calls a function of the app and waits for its answer. Stop interrupts the wait."""
     if _host is None:
