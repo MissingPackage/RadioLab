@@ -240,8 +240,16 @@ class CodeLabTest {
         instrumentation.sendStringSync("x = np.arr")
         // Suggestions are looked for in the background, a moment after the last letter.
         val suggestions = (main.handle as CodeEditor).getComponent(EditorAutoCompletion::class.java)
-        compose.waitUntil(5000) { suggestions.isShowing }
+        // On a small screen the keyboard that comes up in the meantime closes them: the next letter brings them back.
+        for (attempt in 1..5) {
+            val end = System.currentTimeMillis() + 1500
+            while (!suggestions.isShowing && System.currentTimeMillis() < end) Thread.sleep(30)
+            if (suggestions.isShowing) break
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
+            instrumentation.sendStringSync("r")
+        }
         shot("completion")
+        assertTrue(main.text, suggestions.isShowing)
         assertTrue(main.text, "x = np.arr" in main.text)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
         compose.waitUntil(5000) { "np.array" in main.text }
