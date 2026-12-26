@@ -176,7 +176,12 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
             RpcTag.APP_START -> when {
                 started.isNotEmpty() -> refuse(q, RpcProblem.APP_RUNNING)
                 "js" in path.lowercase() && path != runner -> refuse(q, RpcProblem.BAD_PARAMETERS)
-                else -> { started += path to f.text(2); done(q) }
+                else -> {
+                    started += path to f.text(2)
+                    done(q)
+                    // Every change of the display is sent, as the firmware does.
+                    if (showing) show()
+                }
             }
             RpcTag.SCREEN_START -> if (showing) refuse(q, RpcProblem.SCREEN_BUSY) else {
                 showing = true
