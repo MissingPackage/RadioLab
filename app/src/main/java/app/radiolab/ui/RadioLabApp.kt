@@ -57,6 +57,7 @@ import app.radiolab.ui.code.LocalKeyboardVisible
 import app.radiolab.ui.course.CourseScreen
 import app.radiolab.ui.course.CourseState
 import app.radiolab.ui.course.Lessons
+import app.radiolab.ui.devices.ProgramQuestions
 import app.radiolab.ui.signals.SignalsScreen
 import app.radiolab.ui.signals.SignalsState
 import app.radiolab.ui.stats.StatsScreen
@@ -137,7 +138,10 @@ fun RadioLabApp(state: AppState, services: Services, version: String, backHandle
         SessionRecorder(state.ble.experiment, services)
         SubFileReceiver(state.subGhz) { state.overlay = null; state.place = Place.SUB_GHZ }
         // Nothing on the screen observes the language: it is rebuilt from scratch instead.
-        key(language) { Frame(state, version) }
+        key(language) {
+            Frame(state, version)
+            ProgramQuestions(services.gate)
+        }
     }
 }
 

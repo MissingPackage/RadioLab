@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +41,7 @@ import app.radiolab.code.SoraEditor
 import app.radiolab.core.I18n
 import app.radiolab.core.Language
 import app.radiolab.core.code.Workspace
+import app.radiolab.core.devices.DeviceFunctions
 import app.radiolab.core.tr
 import app.radiolab.data.AndroidFiles
 import app.radiolab.data.AndroidPreferences
@@ -46,9 +49,10 @@ import app.radiolab.data.LabDatabase
 import app.radiolab.data.RoomExperiments
 import app.radiolab.data.RoomRegistry
 import app.radiolab.data.RoomSessions
-import app.radiolab.radio.AndroidGattClient
+import app.radiolab.radio.AndroidLabRadio
 import app.radiolab.radio.AndroidPeripheral
 import app.radiolab.radio.AndroidScanner
+import app.radiolab.radio.LinkGattClient
 import app.radiolab.radio.Radio
 import app.radiolab.ui.AppState
 import app.radiolab.ui.Preferences
@@ -57,6 +61,8 @@ import app.radiolab.ui.Services
 import app.radiolab.ui.code.CodeServices
 import app.radiolab.ui.code.LocalKeyboardVisible
 import app.radiolab.ui.code.PythonLab
+import app.radiolab.ui.devices.AppArchive
+import app.radiolab.ui.devices.ProgramGate
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.RadioLabTheme
 import java.io.File
@@ -73,17 +79,20 @@ class RadioLabApplication : Application() {
     private val preferences by lazy { AndroidPreferences(this) }
     private val code by lazy {
         CodeServices(
-            Workspace(File(filesDir, "code")), PythonLab(ServiceConnector(this), scope), files, SoraEditor,
+            Workspace(File(filesDir, "code")), PythonLab(ServiceConnector(this), devices, scope), files, SoraEditor,
             decodeImage = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
         )
     }
     private val dao by lazy { LabDatabase.open(this).dao() }
+    val scanner by lazy { AndroidScanner(radio) }
+    private val registry by lazy { RoomRegistry(dao, scope) }
+    private val sessions by lazy { RoomSessions(dao, scope) }
+    private val experiments by lazy { RoomExperiments(dao, scope, files::say) }
+    private val labRadio by lazy { AndroidLabRadio(this, radio, scanner, registry) }
+    private val gate = ProgramGate()
+    private val devices by lazy { DeviceFunctions(labRadio, gate, AppArchive(experiments, sessions, registry)) }
     val services by lazy {
-        Services(
-            AndroidScanner(radio), AndroidGattClient(this, radio), AndroidPeripheral(this, radio),
-            RoomExperiments(dao, scope, files::say), files, RoomRegistry(dao, scope), RoomSessions(dao, scope),
-            preferences, code,
-        )
+        Services(scanner, LinkGattClient(labRadio), AndroidPeripheral(this, radio), experiments, files, registry, sessions, preferences, code, gate)
     }
 
     override fun onCreate() {
@@ -127,7 +136,8 @@ class MainActivity : ComponentActivity(), Radio.Host {
             // With the screen off Android stops delivering unfiltered scan results.
             val view = LocalView.current
             val recording = model.state.ble.experiment.recording != null
-            DisposableEffect(recording) { view.keepScreenOn = recording; onDispose { view.keepScreenOn = false } }
+            val serving by app.scanner.serving.collectAsState()
+            DisposableEffect(recording || serving) { view.keepScreenOn = recording || serving; onDispose { view.keepScreenOn = false } }
             val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
             RadioLabTheme(mono) {
                 CompositionLocalProvider(LocalKeyboardVisible provides typing) {

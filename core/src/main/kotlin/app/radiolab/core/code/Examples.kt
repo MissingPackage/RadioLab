@@ -15,10 +15,15 @@ enum class Example(title: Tr, description: Tr) {
     BER(Tr("Tasso d'errore", "Bit error rate"), Tr("Simulazione Monte Carlo di BPSK, OOK e FSK contro la teoria.", "Monte Carlo simulation of BPSK, OOK and FSK against theory.")),
     PATH_LOSS(Tr("RSSI e distanza", "RSSI and distance"), Tr("Regressione, residui e l'incertezza della distanza stimata.", "Regression, residuals and the uncertainty of the estimated distance.")),
     SUBGHZ(Tr("Impulsi Sub-GHz", "Sub-GHz pulses"), Tr("Istogrammi, gruppi di durate e decodifica di un protocollo didattico.", "Histograms, groups of durations and decoding of a teaching protocol.")),
-    BTHOME(Tr("Pacchetto BTHome", "BTHome packet"), Tr("Un annuncio BLE letto byte per byte.", "A BLE advertisement read byte by byte."));
+    BTHOME(Tr("Pacchetto BTHome", "BTHome packet"), Tr("Un annuncio BLE letto byte per byte.", "A BLE advertisement read byte by byte.")),
+    BLE_LIVE(Tr("RSSI dal vivo", "Live RSSI"), Tr("Ascolta un dispositivo Bluetooth vicino, lo disegna mentre arriva e salva la misura.", "Listens to a nearby Bluetooth device, plots it as it arrives and saves the measurement.")),
+    FLIPPER(Tr("Il mio Flipper", "My Flipper"), Tr("Firmware, batteria, file e tempi di risposta del Flipper, via Bluetooth.", "Firmware, battery, files and response times of the Flipper, over Bluetooth."));
 
     val title: String by title
     val description: String by description
+
+    /** It needs a Bluetooth device nearby, so it cannot run by itself. */
+    val needsDevice: Boolean get() = this == BLE_LIVE || this == FLIPPER
 
     val program: String
         get() = Example::class.java.getResourceAsStream("/app/radiolab/core/examples/${name.lowercase()}.${I18n.language.code}.py")!!.use { it.reader().readText() }

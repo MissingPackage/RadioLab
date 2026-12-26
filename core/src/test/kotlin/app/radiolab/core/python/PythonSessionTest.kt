@@ -155,7 +155,7 @@ class PythonSessionTest {
 
     @Test fun everyExampleRunsInBothLanguages() {
         val workspace = Workspace(folder.root)
-        for (language in Language.entries) for (example in Example.entries - Example.NOTEBOOK) {
+        for (language in Language.entries) for (example in Example.entries.filter { it != Example.NOTEBOOK && !it.needsDevice }) {
             val name = "${example.name} ${language.code}"
             val files = I18n.within(language) { example.files(name) }
             workspace.create(name, files)

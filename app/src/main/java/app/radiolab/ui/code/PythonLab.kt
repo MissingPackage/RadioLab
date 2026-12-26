@@ -4,6 +4,7 @@ import app.radiolab.core.I18n
 import app.radiolab.core.code.ConsoleKind
 import app.radiolab.core.code.ConsoleLine
 import app.radiolab.core.code.ConsoleText
+import app.radiolab.core.python.AppLibrary
 import app.radiolab.core.python.PackageInfo
 import app.radiolab.core.python.PlotSpec
 import app.radiolab.core.python.PythonConnector
@@ -45,7 +46,7 @@ interface CellListener {
  * What the interpreter is doing, for the screens. It lives as long as the app, so a program goes
  * on when the user looks at another section or unfolds the phone.
  */
-class PythonLab(connector: PythonConnector, internal val scope: CoroutineScope) {
+class PythonLab(connector: PythonConnector, library: AppLibrary, internal val scope: CoroutineScope) {
     private val text = ConsoleText()
     private val publishing = AtomicBoolean(false)
     private var outputs0 = emptyList<RunOutput>()
@@ -78,7 +79,7 @@ class PythonLab(connector: PythonConnector, internal val scope: CoroutineScope) 
     private val counts = ConcurrentHashMap<String, Int>()
     @Volatile private var latest = PythonStatus()
 
-    private val session = PythonSession(connector, onStatus = ::publish, onEvent = ::handle)
+    private val session = PythonSession(connector, library, onStatus = ::publish, onEvent = ::handle)
 
     private fun publish(s: PythonStatus) {
         latest = s

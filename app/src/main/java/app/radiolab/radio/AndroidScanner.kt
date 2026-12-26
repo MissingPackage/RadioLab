@@ -9,10 +9,14 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
 import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconDecoder
 import app.radiolab.core.ble.DecodedBeacon
+import app.radiolab.core.ble.LinkException
 import app.radiolab.core.ble.Rssi
+import app.radiolab.core.devices.Advertisement
 import app.radiolab.core.tr
 import app.radiolab.ui.LinkInfo
 import app.radiolab.ui.RadioReadiness
@@ -20,12 +24,15 @@ import app.radiolab.ui.ReceivedPacket
 import app.radiolab.ui.ScanState
 import app.radiolab.ui.ScannerService
 import app.radiolab.ui.SeenDevice
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import kotlinx.coroutines.flow.MutableStateFlow
 
 private const val HISTORY = 600
 private const val MAX_DEVICES = 200
 private const val PUBLISH_MILLIS = 250L
 private const val CACHE_MILLIS = 10_000L
+private const val REST_MILLIS = 8_000L
 
 /** Real BLE scan. All state lives on the main thread; the UI is updated at most 4 times per second. */
 @SuppressLint("MissingPermission") // Every access goes through Radio.readiness.
@@ -34,6 +41,8 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
     override val devices = MutableStateFlow<List<SeenDevice>>(emptyList())
 
     private class Entry(val address: String) {
+        /** Knows the type of the address, which cannot be told from the address itself. */
+        var device: BluetoothDevice? = null
         var completeName: String? = null
         var shortName: String? = null
         var cachedName: String? = null
@@ -53,6 +62,15 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
     private val seen = LinkedHashMap<String, Entry>()
     private val starts = ArrayDeque<Long>()
     private var publishing = false
+
+    private class Listener(val onPacket: (Advertisement) -> Unit, val onStopped: (String) -> Unit, val language: Language)
+    private val listeners = ArrayList<Listener>()
+    /** The scan was started by a program, not by the user. */
+    private var borrowed = false
+    private val giveBack = Runnable { if (borrowed && listeners.isEmpty()) stop() }
+
+    /** true while a program is listening. */
+    val serving = MutableStateFlow(false)
 
     init { radio.onChange(::refresh) }
 
@@ -74,6 +92,7 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
                 SCAN_FAILED_FEATURE_UNSUPPORTED -> tr("Questo tipo di scansione non è disponibile sul telefono.", "This type of scan is not available on this phone.")
                 else -> tr("La scansione non è partita (codice $errorCode).", "The scan did not start (code $errorCode).")
             }
+            stop()
             state.value = ScanState(radio.readiness(true), false, text)
         }
     }
@@ -83,6 +102,7 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         val address = r.device.address
         if (address !in seen && seen.size >= MAX_DEVICES) seen.remove(seen.values.minByOrNull { it.last }!!.address)
         val e = seen.getOrPut(address) { Entry(address) }
+        e.device = r.device
         // Android pads the packet with zeros up to the maximum length: keep only the transmitted bytes.
         val packet = AdParser.parse(record.bytes)
         val used = packet.structures.lastOrNull()?.let { it.offset + 2 + it.data.size } ?: 0
@@ -103,6 +123,10 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         e.connectable = r.isConnectable
         e.history.addLast(ReceivedPacket(now, rssi, raw))
         while (e.history.size > HISTORY) e.history.removeFirst()
+        if (listeners.isNotEmpty()) {
+            val p = Advertisement(address, e.completeName ?: e.shortName ?: e.cachedName, rssi, now, e.connectable, raw)
+            for (l in listeners) l.onPacket(p)
+        }
         if (!publishing) {
             publishing = true
             handler.postDelayed({ publishing = false; publish() }, PUBLISH_MILLIS)
@@ -148,6 +172,7 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
 
     override fun start() {
         val ready = radio.readiness(true)
+        borrowed = false
         if (ready != RadioReadiness.READY || state.value.scanning) { state.value = ScanState(ready, state.value.scanning); return }
         // Since Android 7 the system silently throttles apps that start more than 5 scans in 30 seconds: better to say so.
         val now = SystemClock.elapsedRealtime()
@@ -173,6 +198,50 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         } catch (_: SecurityException) { }
         state.value = ScanState(radio.readiness(true), false)
         publish()
+        borrowed = false
+        val abandoned = listeners.toList()
+        listeners.clear()
+        serving.value = false
+        for (l in abandoned) l.onStopped(I18n.within(l.language) { tr("la scansione è stata fermata", "the scan was stopped") })
+    }
+
+    // For programs, from any thread
+
+    private fun <T> onMain(action: () -> T): T {
+        val work = FutureTask(action)
+        handler.post(work)
+        return try { work.get() } catch (e: ExecutionException) { throw e.cause ?: e }
+    }
+
+    fun device(address: String): BluetoothDevice? = onMain { seen[address]?.device }
+    fun askWhatIsMissing() { handler.post { resolve() } }
+
+    /** Joins the scan of the user, or starts one that ends by itself shortly after the last program has finished. */
+    fun listen(onPacket: (Advertisement) -> Unit, onStopped: (String) -> Unit): AutoCloseable {
+        val l = Listener(onPacket, onStopped, I18n.language)
+        val leave = AutoCloseable {
+            handler.post {
+                listeners -= l
+                serving.value = listeners.isNotEmpty()
+                // Android accepts only a few starts every 30 seconds: the next program may need the scan at once.
+                if (listeners.isEmpty() && borrowed) handler.postDelayed(giveBack, REST_MILLIS)
+            }
+        }
+        val listening = try {
+            onMain {
+                handler.removeCallbacks(giveBack)
+                if (!state.value.scanning) {
+                    start()
+                    borrowed = true
+                }
+                state.value.scanning.also { if (it) { listeners += l; serving.value = true } }
+            }
+        } catch (e: InterruptedException) {
+            leave.close()
+            throw e
+        }
+        if (!listening) throw LinkException(tr("La scansione non è partita: aspetta 30 secondi e riprova.", "The scan did not start: wait 30 seconds and try again."), LinkException.NOT_READY)
+        return leave
     }
 
     override fun clear() { seen.clear(); publish() }

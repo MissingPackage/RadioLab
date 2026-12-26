@@ -1,5 +1,8 @@
 package app.radiolab.core.devices
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import app.radiolab.core.code.Example
 import app.radiolab.core.python.PythonEvent
 import app.radiolab.core.python.PythonSession
 import app.radiolab.core.python.RunMode
@@ -277,5 +280,18 @@ class DeviceProgramsTest {
         assertArrayEquals(byteArrayOf(1), a.ping(byteArrayOf(1)))
         hub.release(radio.flipper.address, "screen")
         assertFalse(a.open)
+    }
+
+    @Test fun theExamplesWithDevicesRunInBothLanguages() {
+        user.pick = "4C:FF:12:00:00:01"
+        for (language in Language.entries) for (example in Example.entries.filter { it.needsDevice }) {
+            val out = run(I18n.within(language) { example.program }.replace("DURATION = 30", "DURATION = 1"))
+            if (System.getenv("SHOW_EXAMPLES") != null) println("== $example ${language.code}\n$out")
+            assertTrue(out, out.isNotBlank())
+        }
+        assertEquals(2, archive.all.size)
+        assertTrue(archive.all.all { it.measured })
+        assertEquals("nothing is written on the devices", emptyList<String>(), user.asked.toList())
+        quiet()
     }
 }

@@ -1,5 +1,7 @@
 package app.radiolab.core.devices
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
 import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BleConnection
 import app.radiolab.core.ble.Bytes
@@ -68,7 +70,8 @@ class DeviceFunctions(
     }
 
     override fun call(name: String, arguments: Map<String, Any?>, blob: ByteArray, progress: (Long, Long) -> Unit): Answer = try {
-        run(opened, name, arguments, blob, progress) ?: others.call(name, arguments, blob, progress)
+        // Programs read the messages: they must not depend on the language of the app.
+        I18n.within(Language.ENGLISH) { run(opened, name, arguments, blob, progress) } ?: others.call(name, arguments, blob, progress)
     } catch (e: LinkException) {
         throw RefusedException(e.message.orEmpty(), e.code)
     } catch (e: FlipperException) {
@@ -162,7 +165,8 @@ class DeviceFunctions(
     }
 
     private fun choose(flippersOnly: Boolean): Map<String, Any?> {
-        val address = ask { gate.choose(flippersOnly) } ?: throw RefusedException("No device was chosen", "not_allowed")
+        // The list on the screen fills up while the phone listens.
+        val address = radio.listen({}, {}).use { ask { gate.choose(flippersOnly) } } ?: throw RefusedException("No device was chosen", "not_allowed")
         return mapOf("name" to nameOf(address), "address" to address)
     }
 
