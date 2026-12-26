@@ -64,10 +64,10 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 
-enum class Draw { LINE, STEP, STEM, POINTS, BARS, BAND }
+enum class Draw { LINE, STEP, STEM, POINTS, BARS, BAND, PATH }
 
 /**
- * A series. x values must be increasing, except for [Draw.POINTS].
+ * A series. x values must be increasing, except for [Draw.POINTS] and for [Draw.PATH], which joins the points in their order.
  * For [Draw.BAND] y is the lower edge and [upper] the upper one; for [Draw.BARS] x is the centre and [barWidth] the width.
  */
 class Series(
@@ -286,8 +286,10 @@ private fun bounds(series: List<Series>, x: Axis, y: Axis): DoubleArray {
     val pad = if (d > c) (d - c) * 0.08 else max(abs(c) * 0.1, 0.5)
     val barsOnly = series.isNotEmpty() && series.all { it.draw == Draw.BARS }
     fun yBound(v: Double?): Double? = if (v == null) null else if (y.log) log10(v) else v
-    val xa = x.min ?: a
-    val xb = x.max ?: b
+    // Points are discs: without a margin the first and the last would be cut in half.
+    val side = if (series.any { it.draw == Draw.POINTS }) (b - a) * 0.02 else 0.0
+    val xa = x.min ?: (a - side)
+    val xb = x.max ?: (b + side)
     val ya = yBound(y.min) ?: if (barsOnly && c >= 0) 0.0 else c - pad
     val yb = yBound(y.max) ?: (d + pad)
     return doubleArrayOf(xa, if (xb > xa) xb else xa + 1, ya, if (yb > ya) yb else ya + 1)
@@ -370,6 +372,17 @@ private fun DrawScope.series(f: Frame, s: Series) {
             drawCircle(Lab.Screen, r + 1.dp.toPx(), Offset(f.px(s.x[i]), f.py(s.y[i])))
             drawCircle(s.color, r, Offset(f.px(s.x[i]), f.py(s.y[i])))
         }
+        return
+    }
+    if (s.draw == Draw.PATH) {
+        val path = Path()
+        var pen = false
+        for (i in s.x.indices) {
+            if (s.y[i].isNaN() || s.x[i].isNaN()) { pen = false; continue }
+            if (pen) path.lineTo(f.px(s.x[i]), f.py(s.y[i])) else path.moveTo(f.px(s.x[i]), f.py(s.y[i]))
+            pen = true
+        }
+        drawPath(path, s.color, style = stroke)
         return
     }
     val from = max(0, lowerIndex(s.x, f.xMin) - 1)
@@ -475,7 +488,7 @@ private fun Legend(series: List<Series>) {
 
 /** Value of the series at the point closest to [at] (or the one in force, for steps). */
 private fun valueAt(s: Series, at: Double): Double? {
-    if (s.x.isEmpty() || s.draw == Draw.POINTS || s.draw == Draw.BAND) return null
+    if (s.x.isEmpty() || s.draw == Draw.POINTS || s.draw == Draw.PATH || s.draw == Draw.BAND) return null
     val i = lowerIndex(s.x, at)
     val k = when {
         s.draw == Draw.STEP -> if (i < s.x.size && s.x[i] == at) i else i - 1

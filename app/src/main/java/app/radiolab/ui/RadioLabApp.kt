@@ -51,6 +51,9 @@ import app.radiolab.ui.ble.BleScreen
 import app.radiolab.ui.ble.BleState
 import app.radiolab.ui.ble.PeripheralDriver
 import app.radiolab.ui.ble.SessionRecorder
+import app.radiolab.ui.code.CodeScreen
+import app.radiolab.ui.code.CodeState
+import app.radiolab.ui.code.LocalKeyboardVisible
 import app.radiolab.ui.course.CourseScreen
 import app.radiolab.ui.course.CourseState
 import app.radiolab.ui.course.Lessons
@@ -70,7 +73,8 @@ enum class Place(label: Tr, title: Tr, val icon: ImageVector) {
     BLE(Tr("BLE"), Tr("Laboratorio BLE", "BLE lab"), LabIcons.Ble),
     SIGNALS(Tr("Segnali", "Signals"), Tr("Segnali e DSP", "Signals and DSP"), LabIcons.Signals),
     SUB_GHZ(Tr("Sub-GHz"), Tr("Laboratorio Sub-GHz", "Sub-GHz lab"), LabIcons.SubGhz),
-    STATS(Tr("Statistica", "Statistics"), Tr("Esperimenti statistici", "Statistical experiments"), LabIcons.Stats),;
+    STATS(Tr("Statistica", "Statistics"), Tr("Esperimenti statistici", "Statistical experiments"), LabIcons.Stats),
+    CODE(Tr("Codice", "Code"), Tr("Programmi Python", "Python programs"), LabIcons.Code);
 
     val label: String by label
     val title: String by title
@@ -92,6 +96,7 @@ class AppState {
     val signals = SignalsState()
     val subGhz = SubGhzState()
     val stats = StatsState()
+    val code = CodeState()
 
     fun go(p: Place) {
         overlay = null
@@ -106,11 +111,12 @@ class AppState {
     val canGoBack: Boolean get() = overlay != null || (place == Place.COURSE && course.open != null) ||
         (place == Place.BLE && ble.selected != null) || place != Place.COURSE
 
-    fun back() {
+    fun back(services: Services) {
         when {
             overlay != null -> overlay = null
             place == Place.COURSE -> course.open = null
             place == Place.BLE && ble.selected != null -> if (ble.showGatt) ble.showGatt = false else ble.selected = null
+            place == Place.CODE && code.canGoBack -> code.back(services.code, services.preferences)
             else -> place = Place.COURSE
         }
     }
@@ -126,7 +132,7 @@ fun RadioLabApp(state: AppState, services: Services, version: String, backHandle
         language = it
     }
     CompositionLocalProvider(LocalServices provides services, LocalLanguage provides switch) {
-        backHandler(state.canGoBack) { state.back() }
+        backHandler(state.canGoBack) { state.back(services) }
         PeripheralDriver(state.ble, services)
         SessionRecorder(state.ble.experiment, services)
         SubFileReceiver(state.subGhz) { state.overlay = null; state.place = Place.SUB_GHZ }
@@ -139,16 +145,19 @@ fun RadioLabApp(state: AppState, services: Services, version: String, backHandle
 private fun Frame(state: AppState, version: String) =
     BoxWithConstraints(Modifier.fillMaxSize().background(Lab.Background)) {
         val rail = maxWidth >= 600.dp
+        // An open project has a bar of its own, and while typing on a phone every line counts.
+        val project = state.overlay == null && state.place == Place.CODE && state.code.project != null
+        val typing = project && LocalKeyboardVisible.current
         if (rail) Row(Modifier.fillMaxSize()) {
             Rail(state)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                TopBar(state, actions = false)
+                if (!project) TopBar(state, actions = false)
                 Box(Modifier.weight(1f)) { Content(state, version) }
             }
         } else Column(Modifier.fillMaxSize()) {
-            TopBar(state, actions = true)
+            if (!project) TopBar(state, actions = true)
             Box(Modifier.weight(1f)) { Content(state, version) }
-            BottomBar(state)
+            if (!typing) BottomBar(state)
         }
         Message(Modifier.align(Alignment.BottomCenter).padding(bottom = if (rail) 16.dp else 80.dp))
     }
@@ -164,16 +173,18 @@ private fun Content(state: AppState, version: String) {
             Place.SIGNALS -> SignalsScreen(state.signals)
             Place.SUB_GHZ -> SubGhzScreen(state.subGhz)
             Place.STATS -> StatsScreen(state.stats)
+            Place.CODE -> CodeScreen(state.code)
         }
     }
 }
 
 @Composable
 private fun TopBar(state: AppState, actions: Boolean) {
+    val services = LocalServices.current
     val lesson = state.course.open?.takeIf { state.place == Place.COURSE }?.let(Lessons::find)
     val title = state.overlay?.title ?: lesson?.title ?: state.place.title
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (state.overlay != null || lesson != null) IconAction(LabIcons.Back, tr("Indietro", "Back")) { state.back() } else Box(Modifier.width(12.dp))
+        if (state.overlay != null || lesson != null) IconAction(LabIcons.Back, tr("Indietro", "Back")) { state.back(services) } else Box(Modifier.width(12.dp))
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (actions && state.overlay == null) {
             IconAction(LabIcons.Archive, Overlay.ARCHIVE.title) { state.overlay = Overlay.ARCHIVE }

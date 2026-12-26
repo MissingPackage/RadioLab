@@ -13,6 +13,7 @@ import app.radiolab.core.ble.NameSource
 import app.radiolab.core.ble.ResolvedName
 import app.radiolab.core.ble.RssiSample
 import app.radiolab.core.gatt.DeviceSpec
+import app.radiolab.ui.code.CodeServices
 import kotlinx.coroutines.flow.StateFlow
 
 /*
@@ -219,6 +220,7 @@ class Services(
     val registry: RegistryService,
     val sessions: SessionService,
     val preferences: Preferences,
+    val code: CodeServices,
 )
 
 /** Small settings kept on the device: language, editor font size and the like. */

@@ -224,7 +224,8 @@ class Host:
             return
         # Selections and console lines work on the variables left by the last run.
         self._console_count += 1
-        name = f"<{mode} {self._console_count}>"
+        # A numbered part has its lines at the same height as in the file: errors can point there.
+        name = job["path"] if job.get("numbered") else f"<{mode} {self._console_count}>"
         lines = code.splitlines(True)
         linecache.cache[name] = (len(code), None, lines, name)
         tree = ast.parse(code, name)

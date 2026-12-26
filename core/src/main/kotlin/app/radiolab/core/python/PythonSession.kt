@@ -55,6 +55,8 @@ class RunRequest(
     val path: String,
     /** Limit in seconds, null for none. Time spent waiting for the user does not count. */
     val timeoutSeconds: Int? = null,
+    /** True if the lines of a selection have the same numbers as in the file at [path]. */
+    val numbered: Boolean = false,
 )
 
 class ErrorFrame(val file: String, val line: Int, val function: String, val source: String, val own: Boolean, val column: Int)
@@ -152,7 +154,7 @@ class PythonSession(
                 }
             }, TICK, TICK, TimeUnit.MILLISECONDS)
         }
-        send(l, mapOf("type" to "run", "run" to run, "mode" to request.mode.key, "code" to request.code, "project" to request.project, "path" to request.path))
+        send(l, mapOf("type" to "run", "run" to run, "mode" to request.mode.key, "code" to request.code, "project" to request.project, "path" to request.path, "numbered" to request.numbered))
     }
 
     fun stop() = control.execute { interrupt() }
