@@ -1,10 +1,10 @@
 # RadioLab
 
-A radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, designed for studying alongside a Flipper Zero. It works offline, with no account and no root.
+A programmable radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, with Python on the phone. Designed for studying alongside a Flipper Zero. It works offline, with no account and no root, on ordinary phones and on foldables.
 
-**The app interface and its course are in Italian.** Code and documentation are in English.
+The app and its course are in English and Italian: the language follows the phone and can be changed in the **Limits** page.
 
-**[Download the APK](../../raw/apk/RadioLab.apk)** · [Work plan](PLAN.md)
+**[Download the APK](../../raw/apk/RadioLab.apk)** (about 100 MB, 64-bit ARM phones) · [Changelog](CHANGELOG.md) · [Roadmap](ROADMAP.md) · [Status](IMPLEMENTATION_STATUS.md) · [Architecture](ARCHITECTURE.md)
 
 ![RadioLab on a phone and on an unfolded device](docs/screenshots.png)
 
@@ -12,18 +12,19 @@ A radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, 
 
 | Section | What it does |
 |---|---|
-| **Course** (Corso) | 18 lessons in 4 chapters. Each has an intuitive explanation, the maths, an interactive plot, a practical experiment, expected observations, exercises with numeric checking, and solutions. |
+| **Course** | 18 lessons in 4 chapters. Each has an intuitive explanation, the maths, an interactive plot, a practical experiment, expected observations, exercises with numeric checking, and solutions. |
 | **BLE** | Scanning with search, sorting and per-device statistics, advertising metadata, a registry of your own devices, comparison of operating modes, packets explained byte by byte, diff between consecutive packets, GATT exploration, virtual peripheral (advertising and GATT server). |
-| **Signals** (Segnali) | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
+| **Signals** | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
 | **Sub-GHz** | Imports Flipper RAW `.sub` files and studies durations, histograms, clusters, jitter and autocorrelation. Documented synthetic protocols with a virtual transmitter and receiver. |
-| **Statistics** (Statistica) | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
-| **Archive** (Archivio) | Experiments saved on the phone, exportable to CSV and JSON. |
+| **Statistics** | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
+| **Code** | Python projects with an editor, a console, interactive plots and a searchable guide. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
+| **Archive** | Experiments saved on the phone, exportable to CSV and JSON. |
 
 Recognised BLE formats: unencrypted BTHome V1 and V2, Eddystone TLM, iBeacon and ATC1441.
 
 ## What is real and what is computed
 
-Every value carries a label: **measured** (misurato), **declared** (dichiarato) or **simulated** (simulato).
+Every value carries a label: **measured**, **declared** or **simulated**.
 
 - The BLE section really uses the phone's Bluetooth radio.
 - Signals, the virtual Sub-GHz transmitter and the statistics are numerical computations. None of those signals is ever transmitted.
@@ -32,13 +33,30 @@ Every value carries a label: **measured** (misurato), **declared** (dichiarato) 
 - RSSI 127 means "not available" and is treated as missing data.
 - Distance estimated from RSSI is very uncertain: the app shows by how much.
 
+## Programming in Python
+
+Open **Code**, create a project from the example *Spectrum of a signal* and tap **Run**:
+
+```python
+from radiolab import plot, signals
+
+tone = signals.sine(frequency=350, sample_rate=10_000)
+noisy = signals.awgn(tone, snr_db=0, seed=42)
+plot.line(noisy[:500], title="Received")
+plot.spectrum(noisy, title="Spectrum")
+```
+
+The plots answer to fingers: zoom, drag, cursors, full screen. Variables stay in memory, so you can go on from the console or run a part of the file. The `radiolab` library reads Flipper `.sub` recordings and BLE packets with the same parsers as the rest of the app.
+
+Programs run in a process of their own, so an endless loop or a crash does not take the app down. That is not a security barrier: a program can do whatever the app can do. Run only code you trust.
+
 ## Installing
 
 1. On the phone, download [RadioLab.apk](../../raw/apk/RadioLab.apk).
 2. Android asks you to allow installs from this source: accept and install.
 3. On the first BLE scan, grant the "Nearby devices" and "Location" permissions and keep location turned on. Android requires it because beacons can reveal where you are. The app does not read your location and has no network permission: everything stays on the phone.
 
-Android 8.0 or later is required.
+Android 8.0 or later and a 64-bit ARM processor are required.
 
 ## First experiment with a Flipper Zero
 
@@ -48,13 +66,13 @@ Android 8.0 or later is required.
 
 ### Telling your Flipper apart
 
-The Flipper looks like two different devices: the BLE Beacon app uses names starting with `FZ` and its own address, while ordinary Bluetooth advertises the Flipper's name from another address. Open each one in the scanner and tap **È il mio Flipper** the first time, then link the second address to the same device. Both then show up under **I miei Flipper**.
+The Flipper looks like two different devices: the BLE Beacon app uses names starting with `FZ` and its own address, while ordinary Bluetooth advertises the Flipper's name from another address. Open each one in the scanner and tap **It is my Flipper** the first time, then link the second address to the same device. Both then show up under **My Flippers**.
 
 RadioLab never links addresses by itself. A name, a company identifier or a service UUID can be copied by anyone, and many devices change address on purpose so they cannot be followed. The app shows where each name comes from: complete or shortened name in the packet, Android's memory, your alias.
 
 ### Comparing two modes
 
-**BLE → Esperimenti** records labelled sessions at a known distance and compares the received power of two groups, in dB and as a power ratio, with confidence intervals.
+**BLE → Experiments** records labelled sessions at a known distance and compares the received power of two groups, in dB and as a power ratio, with confidence intervals.
 
 - Consecutive RSSI values are correlated, so intervals use the effective sample size.
 - With at least two sessions per group the comparison runs on session means, which also accounts for the change from one placement to the next.
@@ -72,14 +90,19 @@ The Flipper is not a generic BLE central, so it cannot connect to RadioLab's vir
 
 ## Building
 
-You need JDK 17 or later and the Android SDK. With Android Studio, just open the folder. From a terminal:
+You need JDK 17 or later, the Android SDK and Python 3.10, which compiles the scripts packed in the app. With Android Studio, just open the folder. From a terminal:
 
 ```bash
 ./gradlew :core:test                 # parsers and maths, no Android SDK needed
 ./gradlew :app:testDebugUnitTest     # checks on the lessons
 ./gradlew :app:assembleDebug         # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:connectedDebugAndroidTest   # tests on a device or emulator
+
+pip install -r python/requirements.txt pytest
+python -m pytest python/tests        # Python library and interpreter host
 ```
+
+With `RADIOLAB_PYTHON` set to that Python and `RADIOLAB_PYTHON_SOURCE` to `python/src`, `:core:test` also runs the example programs through the real protocol. `-Pabi=arm64-v8a` builds an APK for phones only.
 
 GitHub Actions builds the APK on every change and publishes it on the `apk` branch. The same code is tested on an emulator at three screen sizes: phone, unfolded and folded. The screenshots taken there are on the `screenshots` branch.
 
@@ -87,8 +110,11 @@ The APK is signed with the public test key in `signing/`, so each version instal
 
 ## Layout
 
-- `core`: pure Kotlin, no Android. Signal processing, statistics, BLE parsers, `.sub` analysis, export.
-- `app`: Compose interface. The `radio` and `data` packages hold the Android-specific parts: Bluetooth, Room and files.
+- `core`: pure Kotlin, no Android. Signal processing, statistics, parsers, Python session.
+- `app`: Compose interface and the Android-specific parts.
+- `python`: the `radiolab` library and the program that runs user code.
+
+More in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Responsible use
 
@@ -100,4 +126,6 @@ RadioLab is a teaching tool. Use it with your own or lab devices, documented pro
 - Public specifications of BTHome, Eddystone and iBeacon.
 - [Flipper Zero firmware](https://github.com/flipperdevices/flipperzero-firmware), for the service advertised in ordinary Bluetooth mode.
 - Bluetooth company and service names from [bluetooth-numbers](https://github.com/koenvervloesem/bluetooth-numbers) and [bleak](https://github.com/hbldh/bleak), MIT licences in `licenses/`.
-- JetBrains Mono, [SIL Open Font License 1.1](licenses/JetBrainsMono-OFL.txt).
+- [Chaquopy](https://chaquo.com/chaquopy/) and [sora-editor](https://github.com/Rosemoe/sora-editor), which make Python and the editor possible, and the authors of the scientific libraries.
+
+Licences of everything in the APK: [licenses](licenses/README.md).

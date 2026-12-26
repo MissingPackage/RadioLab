@@ -108,6 +108,7 @@ fun InfoScreen(version: String) = Column(
         Body(tr("I formati dei beacon sono verificati sul codice di BLE Beacon per Flipper Zero, github.com/steanlab/BLE-Beacon, e sulle specifiche pubbliche di BTHome, Eddystone e iBeacon.", "Beacon formats are checked against the code of BLE Beacon for Flipper Zero, github.com/steanlab/BLE-Beacon, and the public BTHome, Eddystone and iBeacon specifications."))
         Body(tr("Codici dei produttori e dei servizi Bluetooth: tabelle dei progetti bluetooth-numbers e bleak, licenza MIT. I codici più recenti possono mancare.", "Bluetooth manufacturer and service codes: tables from the bluetooth-numbers and bleak projects, MIT licence. The most recent codes may be missing."))
         Body(tr("Carattere dei numeri: JetBrains Mono, licenza SIL Open Font License 1.1.", "Typeface for numbers: JetBrains Mono, SIL Open Font License 1.1."))
+        Body(tr("Sezione Codice: CPython e Chaquopy, NumPy, SciPy, pandas, Matplotlib, SymPy e l'editor sora-editor (LGPL 2.1). Le licenze sono elencate nel repository, cartella licenses.", "Code section: CPython and Chaquopy, NumPy, SciPy, pandas, Matplotlib, SymPy and the sora-editor editor (LGPL 2.1). The licences are listed in the repository, folder licenses."))
         Reading(tr("Versione", "Version"), version)
     }
 }
