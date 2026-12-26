@@ -95,7 +95,7 @@ def other_entries(name):
     entries = []
     for key in sorted(set(names), key=lambda n: (n.lower(), n)):
         value = getattr(module, key, None)
-        if value is None or key.startswith("_") or inspect.ismodule(value):
+        if value is None or key.startswith(("_", "CLOCK_")) or inspect.ismodule(value):
             continue
         kind = "class" if inspect.isclass(value) else "function" if callable(value) else "value"
         if kind == "class" and issubclass(value, Warning):
