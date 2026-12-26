@@ -8,6 +8,7 @@ import linecache
 import os
 import platform
 import queue
+import re
 import sys
 import threading
 import time
@@ -21,6 +22,8 @@ _FLUSH_SECONDS = 0.04
 _FLUSH_CHARS = 8192
 _real_sleep = time.sleep
 _ORDERED = {"plot", "image", "value", "controls", "area", "error"}
+
+_COMMAND = re.compile(r"[%!]")
 
 
 class _Stream(io.TextIOBase):
@@ -269,7 +272,7 @@ class Host:
         """Runs a part of a program on the current variables and shows the value of its last expression."""
         lines = code.splitlines(True)
         linecache.cache[name] = (len(code), None, lines, name)
-        tree = ast.parse(code, name)
+        tree = self._parse(code, name)
         last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
         exec(compile(tree, name, "exec", dont_inherit=True), self._namespace)
         if last is not None:
@@ -277,6 +280,25 @@ class Host:
             if value is not None:
                 self._namespace["_"] = value
                 self.display(value)
+
+    def _parse(self, code, name):
+        try:
+            return ast.parse(code, name)
+        except SyntaxError:
+            # Notebooks written with Jupyter contain commands that are not Python, such as "%matplotlib inline".
+            lines = code.split("\n")
+            commands = [i for i, line in enumerate(lines) if _COMMAND.match(line)]
+            if self._cell is None or not commands:
+                raise
+            skipped = [lines[i].strip() for i in commands]
+            for i in commands:
+                lines[i] = "pass"
+            tree = ast.parse("\n".join(lines), name)
+            # Figures appear in the page anyway.
+            skipped = [c for c in skipped if not c.startswith("%matplotlib")]
+            if skipped:
+                print("Skipped, only Jupyter knows it: " + ", ".join(skipped), file=sys.stderr)
+            return tree
 
     def display(self, *values):
         """Shows values as the last line of a cell does: tables, formulas and figures in their own form."""

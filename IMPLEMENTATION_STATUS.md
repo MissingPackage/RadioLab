@@ -27,7 +27,7 @@ State at version 2.1.0. "Emulator" means that an automatic test exercises the re
 
 - Python on a real ARM phone is not covered by the automatic tests, which use an x86_64 emulator.
 - Programs run while the app is open. If Android closes the app in the background, the program ends with it.
-- Notebooks do not run Jupyter's own widgets (`ipywidgets`), HTML or JavaScript output: these are kept in the file and shown as text. Magic commands such as `%matplotlib` are not understood.
+- Notebooks do not run Jupyter's own widgets (`ipywidgets`), HTML or JavaScript output: these are kept in the file and shown as text. Jupyter's own commands, such as `%timeit` or `!ls`, are skipped with a notice.
 - The formulas cover the usual LaTeX mathematics, not packages or macros.
 - Suggestions do not know the type of variables.
 - Packages written in C cannot be added on the phone; `pip` is not available. Modules in pure Python can be copied into a project.

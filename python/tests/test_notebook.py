@@ -168,3 +168,11 @@ def test_files_of_the_project(tmp_path, monkeypatch):
     f = widgets.File("*.csv")
     assert f.names == ["b.csv", "data/a.csv"] and f.value == "b.csv" and f._read(1) == "data/a.csv"
     assert widgets.File("*.wav").value is None
+
+
+def test_commands_of_jupyter_are_skipped(session):
+    r = session.cell("%matplotlib inline\n!ls\nx = 7 % 4\nx")
+    assert r.status == "ok" and r.all("value")[0]["text"] == "3"
+    assert "!ls" in r.text("stderr") and "matplotlib" not in r.text("stderr")
+    assert session.cell("%time\nx = = 1", cell="b").all("error")[0]["kind"] == "SyntaxError"
+    assert session.run("%time").all("error")[0]["kind"] == "SyntaxError"

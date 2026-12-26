@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: emulator
+  group: emulator-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
