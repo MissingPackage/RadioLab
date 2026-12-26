@@ -63,6 +63,8 @@ class CodeLabTest {
 
     @After fun clean() {
         compose.runOnUiThread { state.closeProject(services, app.services.preferences) }
+        // An error while the editors leave the screen must show up here, and not later when the activity ends.
+        compose.waitForIdle()
         for (p in services.workspace.projects()) services.workspace.delete(p.name)
     }
 
@@ -250,18 +252,23 @@ class CodeLabTest {
         // Suggestions are looked for in the background, a moment after the last letter.
         val suggestions = (main.handle as CodeEditor).getComponent(EditorAutoCompletion::class.java)
         // On a small screen the keyboard that comes up in the meantime closes them: the next letter brings them back.
+        var shown = false
         for (attempt in 1..5) {
             val end = System.currentTimeMillis() + 1500
             while (!suggestions.isShowing && System.currentTimeMillis() < end) Thread.sleep(30)
-            if (suggestions.isShowing) break
-            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
+            if (suggestions.isShowing) {
+                if (!shown) shot("completion")
+                shown = true
+                // The list may close or be filled again between the two instructions: Enter then goes to a new line.
+                if (suggestions.isShowing) instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
+                compose.waitForIdle()
+                if ("np.array" in main.text) break
+                compose.runOnUiThread { main.handle!!.replaceAll("import numpy as np\n"); main.handle!!.goTo(1) }
+                instrumentation.sendStringSync("x = np.ar")
+            } else instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DEL)
             instrumentation.sendStringSync("r")
         }
-        shot("completion")
-        assertTrue(main.text, suggestions.isShowing)
-        assertTrue(main.text, "x = np.arr" in main.text)
-        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-        compose.waitUntil(5000) { "np.array" in main.text }
+        assertTrue(main.text, "np.array" in main.text)
 
         compose.runOnUiThread { main.handle!!.replaceAll("a = 1\nb = a + a\n") }
         compose.waitUntil(5000) { main.canUndo }

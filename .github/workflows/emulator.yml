@@ -4,12 +4,16 @@ on:
   push:
     branches: [main, develop]
   workflow_dispatch:
+    inputs:
+      tests:
+        description: "Only these tests: a class such as app.radiolab.CodeLabTest, or Class#method"
+        default: ""
 
 permissions:
   contents: write
 
 concurrency:
-  group: emulator-${{ github.ref }}
+  group: emulator-${{ github.ref }}-${{ inputs.tests }}
   cancel-in-progress: true
 
 jobs:
@@ -55,6 +59,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash ci/screens.sh ${{ matrix.name }} ${{ matrix.size }} ${{ matrix.density }}
+        env:
+          TESTS: ${{ inputs.tests }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -64,7 +70,7 @@ jobs:
   gallery:
     # Screenshots of the real app live on the "screenshots" branch, outside the code history.
     needs: screens
-    if: always()
+    if: always() && inputs.tests == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

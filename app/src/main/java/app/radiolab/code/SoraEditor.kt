@@ -5,9 +5,14 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.res.ResourcesCompat
 import app.radiolab.R
@@ -50,12 +55,39 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 /** The sora-editor library with the colours, the languages and the suggestions of this app. */
 object SoraEditor : EditorSlot {
     @Composable
-    override fun Editor(document: Document, options: EditorOptions, modifier: Modifier) = AndroidView(
-        factory = { context -> LabEditor(context, document, options) },
-        modifier = modifier,
-        onRelease = { it.close() },
-        update = { it.apply(options) },
-    )
+    override fun Editor(document: Document, options: EditorOptions, modifier: Modifier) {
+        val held = remember { arrayOfNulls<View>(1) }
+        Box(modifier.then(LeavesQuietly(held)), propagateMinConstraints = true) {
+            AndroidView(
+                factory = { context -> LabEditor(context, document, options).also { held[0] = it } },
+                onRelease = { it.close() },
+                update = { it.apply(options) },
+            )
+        }
+    }
+}
+
+/**
+ * Takes the focus away from an editor just before it leaves the screen, without giving it to anything else.
+ * Otherwise Android looks for the next element to focus while Compose is taking the elements apart, and Compose fails.
+ * Elements are taken apart from the outside in, so this must be around the editor and not on it.
+ */
+private class LeavesQuietly(val held: Array<View?>) : ModifierNodeElement<LeavesQuietlyNode>() {
+    override fun create() = LeavesQuietlyNode(held)
+    override fun update(node: LeavesQuietlyNode) { node.held = held }
+    override fun equals(other: Any?) = other is LeavesQuietly && other.held === held
+    override fun hashCode() = System.identityHashCode(held)
+}
+
+private class LeavesQuietlyNode(var held: Array<View?>) : Modifier.Node() {
+    override fun onDetach() {
+        val view = held[0]?.takeIf { it.hasFocus() } ?: return
+        val root = view.rootView as? ViewGroup ?: return
+        val before = root.descendantFocusability
+        root.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        view.clearFocus()
+        root.descendantFocusability = before
+    }
 }
 
 private class LabEditor(context: Context, private val document: Document, private var options: EditorOptions) : CodeEditor(context), EditorHandle {
