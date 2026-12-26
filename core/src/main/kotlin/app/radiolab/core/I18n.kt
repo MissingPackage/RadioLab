@@ -18,8 +18,24 @@ enum class Language(val code: String, val title: String, val locale: Locale) {
 }
 
 object I18n {
+    @Volatile private var chosen: Language = Language.ITALIAN
+    private val override = ThreadLocal<Language>()
+
     /** Set once at start-up and whenever the user picks another language; the interface is then rebuilt. */
-    @Volatile var language: Language = Language.ITALIAN
+    var language: Language
+        get() = override.get() ?: chosen
+        set(value) { chosen = value }
+
+    /** Runs [block] in a fixed language on this thread, for data that must not depend on the interface. */
+    fun <T> within(language: Language, block: () -> T): T {
+        val before = override.get()
+        override.set(language)
+        try {
+            return block()
+        } finally {
+            if (before == null) override.remove() else override.set(before)
+        }
+    }
 
     val locale: Locale get() = language.locale
 }
