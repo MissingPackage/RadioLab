@@ -29,6 +29,14 @@ app process                                   :python process
 - **One implementation for each parser.** BLE, BTHome, `.sub` and synthetic protocols exist only in Kotlin. From Python they are reached with calls over the same socket (`AppFunctions.kt`), so a packet reads the same in the scanner and in a program. NumPy does the arrays and the signal processing on the Python side.
 - **Testable without Android.** `PythonConnector` hides how the process starts. In the tests it is an ordinary Python on the computer, with the same host and the same protocol.
 
+### Notebooks
+
+A cell is one more way of running code (`RunMode.CELL`): the host keeps a namespace for each notebook. `Outputs.kt` turns the events of a run into the results of the cell, `Notebook.kt` reads and writes them as `.ipynb`. Results that Jupyter does not know, such as interactive plots, are stored twice: in the app's own type, and as SVG, HTML or text for other programs. Whatever the app does not know in a file is kept as it was.
+
+`widgets.interact` registers a function and its controls with the host. A movement on the screen becomes a request to call that function with the new values. `PythonSession` sends only the latest position: if a computation has already become useless it gets 300 ms to finish and is then stopped, without ever ending the process.
+
+Markdown and LaTeX are read by small parsers in `core` (`Markdown.kt`, `Tex.kt`) and drawn with Compose, so there is no web view. Only the cell being edited contains an editor view; the others are plain text.
+
 ### Why Python 3.10
 
 SciPy, pandas and Matplotlib must be compiled for Android. Python 3.10 is the newest version for which all of them are published for Chaquopy, as NumPy 1.23.3, SciPy 1.8.1, pandas 1.5.0 and Matplotlib 3.6.0. Its upstream security support ended in October 2026. The app runs local programs, without network and without parsing remote input, so the scientific stack was preferred to a newer interpreter; this is to be reviewed when newer builds appear.

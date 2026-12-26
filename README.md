@@ -17,7 +17,7 @@ The app and its course are in English and Italian: the language follows the phon
 | **Signals** | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
 | **Sub-GHz** | Imports Flipper RAW `.sub` files and studies durations, histograms, clusters, jitter and autocorrelation. Documented synthetic protocols with a virtual transmitter and receiver. |
 | **Statistics** | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
-| **Code** | Python projects with an editor, a console, interactive plots and a searchable guide. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
+| **Code** | Python projects and notebooks with an editor, a console, interactive plots, sliders and a searchable guide. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
 | **Archive** | Experiments saved on the phone, exportable to CSV and JSON. |
 
 Recognised BLE formats: unencrypted BTHome V1 and V2, Eddystone TLM, iBeacon and ATC1441.
@@ -47,6 +47,21 @@ plot.spectrum(noisy, title="Spectrum")
 ```
 
 The plots answer to fingers: zoom, drag, cursors, full screen. Variables stay in memory, so you can go on from the console or run a part of the file. The `radiolab` library reads Flipper `.sub` recordings and BLE packets with the same parsers as the rest of the app.
+
+### Notebooks
+
+A notebook mixes text, formulas and code, and keeps every result under its cell. With `widgets.interact` the arguments of a function become controls, and the plot follows the finger:
+
+```python
+from radiolab import plot, signals, widgets
+
+@widgets.interact(frequency=(1, 100), snr=widgets.Slider(-10, 30, value=10, unit="dB"))
+def show(frequency, snr):
+    tone = signals.sine(frequency=frequency, sample_rate=1000, duration=0.3)
+    plot.line(signals.awgn(tone, snr_db=snr, seed=1), title="Received")
+```
+
+Start from the example *Interactive notebook*. The files are ordinary `.ipynb` and open in Jupyter with their results.
 
 Programs run in a process of their own, so an endless loop or a crash does not take the app down. That is not a security barrier: a program can do whatever the app can do. Run only code you trust.
 

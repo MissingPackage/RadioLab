@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+- **Notebooks**: cells of text, formulas and code in one page, each with its results below it.
+  - Run one cell, all of them or from one on; add, move, duplicate, divide, merge, collapse, delete and restore cells; number and duration of each execution; variables that stay from one cell to the next and can be forgotten.
+  - Markdown with headings, lists, tables, code and LaTeX formulas, drawn on the phone without a browser.
+  - Results in place: text, tables, formulas from SymPy, interactive plots, Matplotlib figures, errors with a link to the line.
+  - Files are standard `.ipynb`: they open in Jupyter with their results, and notebooks from Jupyter open here. Export as a `.py` program with `# %%` cells.
+- `radiolab.widgets`: sliders, ranges, menus, checkboxes, buttons, numbers, texts and files of the project that run a function again while they move. Only the latest position is computed.
+- Plots exported as SVG drawings.
+- Example with an interactive notebook, copies of single files.
+
+### Fixed
+- A stop that arrived in the instant a program started could leave it waiting for ever.
+
 ## 2.0.0
 
 ### Added
