@@ -3,16 +3,24 @@ package app.radiolab
 import android.graphics.Bitmap
 import android.view.KeyEvent
 import android.view.View
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.radiolab.core.code.Example
+import app.radiolab.core.notebook.CellOutput
+import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.python.PlotSeries
 import app.radiolab.core.python.PythonPhase
 import app.radiolab.core.python.RunOutcome
@@ -22,9 +30,11 @@ import app.radiolab.ui.code.CodeState
 import app.radiolab.ui.code.CodeView
 import app.radiolab.ui.code.Document
 import app.radiolab.ui.code.RunSummary
-import java.io.File
+import app.radiolab.ui.notebook.CellState
+import app.radiolab.ui.notebook.NotebookState
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -304,7 +314,7 @@ class CodeLabTest {
     }
 
     @Test fun everyExampleRuns() {
-        for (e in Example.entries) {
+        for (e in Example.entries - Example.NOTEBOOK) {
             compose.runOnUiThread { state.create(services, app.services.preferences, services.workspace.freeName(e.title), e) }
             compose.waitUntil(5000) { state.active?.handle != null }
             val r = run()
@@ -312,5 +322,92 @@ class CodeLabTest {
             compose.runOnUiThread { state.view = CodeView.PLOTS; state.side = CodeView.PLOTS }
             shot("example-${e.name.lowercase()}")
         }
+    }
+
+    private val notebook: NotebookState get() = document.notebook!!
+
+    private fun waitForCells() {
+        compose.waitUntil(180_000) { !notebook.running }
+        compose.waitForIdle()
+    }
+
+    private fun openNotebook(name: String) {
+        compose.runOnUiThread { state.create(services, app.services.preferences, name, Example.NOTEBOOK) }
+        compose.waitUntil(5000) { state.active?.notebook != null }
+    }
+
+    private fun plots(c: CellState) = c.outputs.filterIsInstance<CellOutput.Controls>().single().outputs.filterIsInstance<CellOutput.Plot>().map { it.spec }
+
+    @Test fun aNotebookRunsAndItsControlsRedrawThePlots() {
+        openNotebook("Notebook")
+        tap(tr("Esegui tutto", "Run all"))
+        waitForCells()
+        shot("notebook")
+        val interactive = notebook.cells.first { c -> c.outputs.any { it is CellOutput.Controls } }
+        assertEquals(listOf(12), peaks(plots(interactive)[1].series.first(), 0.5))
+        assertNotNull(notebook.cells.last().outputs.filterIsInstance<CellOutput.Value>().single().table)
+
+        val slider = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+        compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(notebook.cells.indexOf(interactive))
+        compose.onAllNodes(slider).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(39 / 99f) }
+        compose.waitUntil(20_000) { plots(interactive).getOrNull(1)?.let { peaks(it.series.first(), 0.5) } == listOf(40) }
+        compose.waitForIdle()
+        shot("notebook-control")
+
+        // A new activity finds the cells, their results and the interpreter as they were.
+        val pid = lab.status.value.info!!.pid
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(10_000) { state.active?.notebook != null }
+        assertEquals(pid, lab.status.value.info!!.pid)
+        assertEquals(listOf(40), peaks(plots(notebook.cells.first { it.id == interactive.id })[1].series.first(), 0.5))
+
+        // The file holds everything, in the format of Jupyter.
+        compose.runOnUiThread { state.save(services, document, snapshot = true) }
+        val saved = NotebookFile.read(services.workspace.readText(state.project!!, Example.NOTEBOOK_FILE))
+        assertEquals(notebook.cells.size, saved.cells.size)
+        assertTrue(saved.cells.flatMap { it.outputs }.any { it is CellOutput.Controls })
+    }
+
+    @Test fun cellsAreWrittenInTheRealEditor() {
+        project("")
+        compose.runOnUiThread { state.newNotebook(services) }
+        compose.waitUntil(5000) { state.active?.notebook != null }
+        compose.runOnUiThread { notebook.select(notebook.cells.last()) }
+        val first = notebook.cells.last()
+        compose.waitUntil(5000) { first.document.handle != null }
+        val editor = first.document.handle as CodeEditor
+        compose.runOnUiThread { editor.requestFocus() }
+        instrumentation.sendStringSync("a = 20")
+        compose.waitForIdle()
+        assertEquals("a = 20", first.document.text)
+        val oneLine = editor.height
+        assertTrue("$oneLine", oneLine >= editor.rowHeight)
+        compose.runOnUiThread { first.document.handle!!.replaceAll("a = 20\n\ndef half(x):\n    return x / 2") }
+        compose.waitUntil(5000) { editor.height == editor.rowHeight * 4 }
+        tap(tr("Esegui", "Run"))
+        waitForCells()
+
+        // The second cell sees the names of the first, and its error leads to the line.
+        tap(tr("+ Codice", "+ Code"))
+        val second = notebook.current!!
+        compose.waitUntil(5000) { second.document.handle != null }
+        compose.runOnUiThread { second.document.handle!!.replaceAll("print(half(a))\n1 / 0") }
+        tap(tr("Esegui", "Run"))
+        waitForCells()
+        assertEquals("10.0\n", (second.outputs[0] as CellOutput.Stream).text)
+        assertEquals("ZeroDivisionError", (second.outputs[1] as CellOutput.Failure).kind)
+        shot("notebook-error")
+        tap(tr("Riga 2", "Line 2"))
+        compose.waitUntil(5000) { notebook.current === second && second.document.handle?.cursorLine() == 1 }
+
+        // Dividing, deleting and restoring.
+        val cells = notebook.cells.size
+        compose.runOnUiThread { notebook.split(second) }
+        assertEquals(listOf("print(half(a))", "1 / 0"), notebook.cells.takeLast(2).map { it.document.text })
+        compose.runOnUiThread { notebook.delete(notebook.cells.last()) }
+        assertEquals(cells, notebook.cells.size)
+        compose.runOnUiThread { notebook.restore() }
+        assertEquals("1 / 0", notebook.cells.last().document.text)
+        compose.waitForIdle()
     }
 }

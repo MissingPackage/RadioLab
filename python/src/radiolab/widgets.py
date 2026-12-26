@@ -46,15 +46,15 @@ class Control:
         self.value = value
         self.label = label
 
-    def describe(self):
+    def _describe(self):
         """What the app needs to draw it."""
         return {}
 
-    def shown(self, value):
+    def _shown(self, value):
         """The value as the app writes it."""
         return value
 
-    def read(self, value):
+    def _read(self, value):
         """The value for the function from what the app sends."""
         return value
 
@@ -83,7 +83,7 @@ class _Scale(Control):
         near = min(self.low + steps * self.step, self.high)
         return int(near) if self.whole else float(f"{near:.12g}")
 
-    def describe(self):
+    def _describe(self):
         return {"min": self.low, "max": self.high, "step": self.step, "whole": self.whole}
 
 
@@ -101,10 +101,10 @@ class Slider(_Scale):
         super().__init__(self._near((low + high) / 2 if value is None else value), label)
         self.unit = str(unit)
 
-    def describe(self):
-        return {**super().describe(), "unit": self.unit}
+    def _describe(self):
+        return {**super()._describe(), "unit": self.unit}
 
-    def read(self, value):
+    def _read(self, value):
         return self._near(value)
 
 
@@ -119,16 +119,16 @@ class RangeSlider(_Scale):
     def __init__(self, low, high, step=None, value=None, label=None, unit=""):
         self._limits(low, high, step)
         a, b = (low, high) if value is None else value
-        super().__init__(self.read((a, b)), label)
+        super().__init__(self._read((a, b)), label)
         self.unit = str(unit)
 
-    def describe(self):
-        return {**super().describe(), "unit": self.unit}
+    def _describe(self):
+        return {**super()._describe(), "unit": self.unit}
 
-    def shown(self, value):
+    def _shown(self, value):
         return list(value)
 
-    def read(self, value):
+    def _read(self, value):
         a, b = value
         return self._near(min(a, b)), self._near(max(a, b))
 
@@ -153,13 +153,13 @@ class Dropdown(Control):
             raise ValueError(f"{value!r} is not among the options")
         super().__init__(value, label)
 
-    def describe(self):
+    def _describe(self):
         return {"options": self.names}
 
-    def shown(self, value):
+    def _shown(self, value):
         return next(i for i, v in enumerate(self.values) if value is v or value == v)
 
-    def read(self, value):
+    def _read(self, value):
         return self.values[int(value)]
 
 
@@ -174,7 +174,7 @@ class Checkbox(Control):
     def __init__(self, value=False, label=None):
         super().__init__(bool(value), label)
 
-    def read(self, value):
+    def _read(self, value):
         return bool(value)
 
 
@@ -189,7 +189,7 @@ class Button(Control):
     def __init__(self, label=None):
         super().__init__(False, label)
 
-    def read(self, value):
+    def _read(self, value):
         return bool(value)
 
 
@@ -206,12 +206,12 @@ class Number(Control):
         self.low, self.high = low, high
         self.whole = _whole(*(v for v in (value, low, high) if v is not None))
         self.unit = str(unit)
-        super().__init__(self.read(value), label)
+        super().__init__(self._read(value), label)
 
-    def describe(self):
+    def _describe(self):
         return {"min": self.low, "max": self.high, "whole": self.whole, "unit": self.unit}
 
-    def read(self, value):
+    def _read(self, value):
         if self.low is not None:
             value = max(value, self.low)
         if self.high is not None:
@@ -230,7 +230,7 @@ class Text(Control):
     def __init__(self, value="", label=None):
         super().__init__(str(value), label)
 
-    def read(self, value):
+    def _read(self, value):
         return str(value)
 
 
@@ -248,13 +248,13 @@ class File(Control):
         self.names = found[:500]
         super().__init__(value if value in found else (self.names[0] if self.names else None), label)
 
-    def describe(self):
+    def _describe(self):
         return {"options": self.names}
 
-    def shown(self, value):
+    def _shown(self, value):
         return self.names.index(value) if value in self.names else -1
 
-    def read(self, value):
+    def _read(self, value):
         return self.names[int(value)] if 0 <= int(value) < len(self.names) else None
 
 
@@ -286,7 +286,7 @@ class _Group:
 
     def describe(self):
         return [
-            {"name": name, "label": c.label or name, "kind": c.kind, "value": c.shown(c.value), **c.describe()}
+            {"name": name, "label": c.label or name, "kind": c.kind, "value": c._shown(c.value), **c._describe()}
             for name, c in self.controls.items()
         ]
 
@@ -295,7 +295,7 @@ class _Group:
 
     def call(self, sent):
         """Runs the function with the values sent by the app; what is missing keeps its initial value."""
-        values = {name: c.read(sent[name]) if sent.get(name) is not None else c.value for name, c in self.controls.items()}
+        values = {name: c._read(sent[name]) if sent.get(name) is not None else c.value for name, c in self.controls.items()}
         return self.function(**values)
 
 

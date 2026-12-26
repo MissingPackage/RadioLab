@@ -4,7 +4,11 @@ import app.radiolab.core.I18n
 import app.radiolab.core.Language
 import app.radiolab.core.code.Example
 import app.radiolab.core.code.Workspace
+import app.radiolab.core.notebook.CellKind
 import app.radiolab.core.notebook.CellOutput
+import app.radiolab.core.notebook.Notebook
+import app.radiolab.core.notebook.NotebookCell
+import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.notebook.Outputs
 import app.radiolab.core.python.PythonEvent.Failure
 import app.radiolab.core.python.PythonEvent.Finished
@@ -162,7 +166,7 @@ class PythonSessionTest {
 
     @Test fun everyExampleRunsInBothLanguages() {
         val workspace = Workspace(folder.root)
-        for (language in Language.entries) for (example in Example.entries) {
+        for (language in Language.entries) for (example in Example.entries - Example.NOTEBOOK) {
             val name = "${example.name} ${language.code}"
             val files = I18n.within(language) { example.files(name) }
             workspace.create(name, files)
@@ -173,6 +177,30 @@ class PythonSessionTest {
             assertTrue(name, r.output.isNotBlank())
             assertEquals(name, example != Example.BTHOME, r.any { it is Plot })
             if (System.getenv("SHOW_EXAMPLES") != null) println("== $name\n${r.output}")
+        }
+    }
+
+    @Test fun theExampleNotebookRunsAndIsSavedInTheStandardFormat() {
+        for (language in Language.entries) {
+            val text = I18n.within(language) { Example.NOTEBOOK.files("Notebook") }.getValue(Example.NOTEBOOK_FILE)
+            val notebook = NotebookFile.read(text)
+            var count = 0
+            val done = notebook.cells.map { c ->
+                if (c.kind != CellKind.CODE) return@map c
+                val outputs = Outputs()
+                session.run(RunRequest(RunMode.CELL, c.source, folder.root.path, folder.root.path + "/${language.code}.ipynb", cell = c.id, count = ++count))
+                val r = until<Finished>()
+                r.forEach(outputs::add)
+                assertEquals("${language.code} $count: ${r.filterIsInstance<Failure>().firstOrNull()?.text}", RunOutcome.DONE, r.outcome)
+                NotebookCell(c.id, c.kind, c.source, outputs.list(), count)
+            }
+            val shown = done.flatMap { it.outputs }
+            assertEquals(listOf(CellOutput.Stream::class, CellOutput.Controls::class, CellOutput.Value::class), shown.map { it::class })
+            assertEquals(2, (shown[1] as CellOutput.Controls).outputs.count { it is CellOutput.Plot })
+            assertEquals(3, (shown[2] as CellOutput.Value).table!!.columns.size)
+            val written = NotebookFile.write(Notebook(done, notebook.metadata))
+            assertEquals(written, NotebookFile.write(NotebookFile.read(written)))
+            System.getenv("SAVE_NOTEBOOKS")?.let { File(it, "${language.code}.ipynb").writeText(written) }
         }
     }
 

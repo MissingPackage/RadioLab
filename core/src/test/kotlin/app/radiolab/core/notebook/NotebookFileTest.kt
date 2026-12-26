@@ -148,4 +148,14 @@ class NotebookFileTest {
         repeat(3) { o.add(PythonEvent.Plot(plot)) }
         assertEquals(1, o.list().size)
     }
+
+    @Test fun aNotebookBecomesAProgramAndComesBack() {
+        val n = Notebook(listOf(NotebookCell("a", CellKind.MARKDOWN, "# Title\n\n    # indented"), NotebookCell("b", CellKind.CODE, "x = 1\n\nif x:\n    print(x)"), NotebookCell("c", CellKind.RAW, "raw")))
+        val text = PercentFile.write(n)
+        assertEquals("# %% [markdown]\n# # Title\n#\n#     # indented\n\n# %%\nx = 1\n\nif x:\n    print(x)\n\n# %% [raw]\n# raw\n", text)
+        val r = PercentFile.read(text)
+        assertEquals(n.cells.map { it.kind to it.source }, r.cells.map { it.kind to it.source })
+        // An ordinary program is a single cell.
+        assertEquals(listOf("print(1)"), PercentFile.read("print(1)\n").cells.map { it.source })
+    }
 }

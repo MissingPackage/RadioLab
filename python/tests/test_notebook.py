@@ -123,15 +123,15 @@ def test_in_a_program_the_function_runs_once(session):
 
 def test_values_are_brought_onto_the_scale():
     s = widgets.Slider(0, 1)
-    assert s.value == 0.5 and s.read(0.123456) == pytest.approx(0.125) and s.read(7) == 1
-    assert widgets.Slider(1, 100).step == 1 and isinstance(widgets.Slider(1, 100).read(33.4), int)
-    assert widgets.Slider(-180, 180, 10).read(-94) == -90
+    assert s.value == 0.5 and s._read(0.123456) == pytest.approx(0.125) and s._read(7) == 1
+    assert widgets.Slider(1, 100).step == 1 and isinstance(widgets.Slider(1, 100)._read(33.4), int)
+    assert widgets.Slider(-180, 180, 10)._read(-94) == -90
     r = widgets.RangeSlider(0, 500, value=(300, 100))
-    assert r.value == (100, 300) and r.shown(r.value) == [100, 300]
+    assert r.value == (100, 300) and r._shown(r.value) == [100, 300]
     d = widgets.Dropdown({"Hann": "hann", "None": None})
-    assert d.describe() == {"options": ["Hann", "None"]} and d.shown("hann") == 0 and d.read(1) is None
+    assert d._describe() == {"options": ["Hann", "None"]} and d._shown("hann") == 0 and d._read(1) is None
     n = widgets.Number(868.35, low=300, high=928)
-    assert n.read(1000) == 928 and isinstance(n.read(400), float)
+    assert n._read(1000) == 928 and isinstance(n._read(400), float)
 
 
 def test_controls_are_guessed_from_short_forms_and_defaults(monkeypatch):
@@ -166,5 +166,5 @@ def test_files_of_the_project(tmp_path, monkeypatch):
     (tmp_path / "b.csv").write_text("")
     (tmp_path / "c.txt").write_text("")
     f = widgets.File("*.csv")
-    assert f.names == ["b.csv", "data/a.csv"] and f.value == "b.csv" and f.read(1) == "data/a.csv"
+    assert f.names == ["b.csv", "data/a.csv"] and f.value == "b.csv" and f._read(1) == "data/a.csv"
     assert widgets.File("*.wav").value is None

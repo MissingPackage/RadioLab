@@ -104,4 +104,12 @@ class WorkspaceTest {
         assertEquals("etc_passwd", w.importFile("P", "../etc:passwd", ByteArrayInputStream(ByteArray(1))))
         refused(WorkspaceProblem.NOT_TEXT) { w.readText("P", "etc_passwd") }
     }
+
+    @Test fun aCopyTakesAFreeName() {
+        w.create("P", mapOf("a.b/LICENSE" to "l", "main.py" to "x", "main-2.py" to "y"))
+        assertEquals("main-3.py", w.duplicateFile("P", "main.py"))
+        assertEquals("x", w.readText("P", "main-3.py"))
+        assertEquals("a.b/LICENSE-2", w.duplicateFile("P", "a.b/LICENSE"))
+        refused(WorkspaceProblem.NOT_FOUND) { w.duplicateFile("P", "a.b") }
+    }
 }

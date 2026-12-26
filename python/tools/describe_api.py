@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 OUTPUT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "core", "src", "main", "resources", "app", "radiolab", "core", "code", "python_api.json")
 TRANSLATIONS = os.path.join(HERE, "api_it.json")
 
-RADIOLAB = ["signals", "dsp", "stats", "plot", "subghz", "protocols", "files"]
+RADIOLAB = ["signals", "dsp", "stats", "plot", "widgets", "subghz", "protocols", "files"]
 OTHERS = ["numpy", "numpy.fft", "numpy.linalg", "numpy.random", "math", "time", "random", "json", "csv", "scipy.signal", "scipy.stats", "scipy.optimize", "matplotlib.pyplot"]
 
 

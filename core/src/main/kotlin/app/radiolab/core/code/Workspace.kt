@@ -188,8 +188,9 @@ class Workspace(private val root: File, private val now: () -> Long = System::cu
     fun duplicateFile(project: String, path: String): String {
         val from = resolve(project, path)
         if (!from.isFile) throw WorkspaceException(WorkspaceProblem.NOT_FOUND)
-        val stem = path.substringBeforeLast('.')
-        val extension = path.drop(stem.length)
+        // A dot in the name of a folder, or at the start of the name, is not the start of an extension.
+        val extension = from.extension.let { if (it.isEmpty() || from.nameWithoutExtension.isEmpty()) "" else ".$it" }
+        val stem = path.removeSuffix(extension)
         val free = generateSequence(2) { it + 1 }.map { "$stem-$it$extension" }.first { !resolve(project, it).exists() }
         writing { Files.copy(from.toPath(), resolve(project, free).toPath()) }
         return free

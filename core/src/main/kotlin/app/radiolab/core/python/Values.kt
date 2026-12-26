@@ -1,5 +1,8 @@
 package app.radiolab.core.python
 
+import app.radiolab.core.Export
+import app.radiolab.core.RawJson
+
 /** The first rows of a table: each cell is a Double, a Long or a String. */
 class TableData(val columns: List<String>, val index: List<String>, val rows: List<List<Any?>>, val totalRows: Int, val totalColumns: Int) {
     val whole: Boolean get() = rows.size == totalRows && columns.size == totalColumns
@@ -22,7 +25,10 @@ class TableData(val columns: List<String>, val index: List<String>, val rows: Li
         }
     }
 
-    fun describe(): Map<String, Any?> = mapOf("columns" to columns, "index" to index, "rows" to rows, "total" to listOf(totalRows, totalColumns))
+    fun describe(): Map<String, Any?> = mapOf("columns" to columns, "index" to index, "rows" to rows.map(::row), "total" to listOf(totalRows, totalColumns))
+
+    /** On one line. A fractional number stays one also when it is whole: 1.0 does not come back as 1. */
+    private fun row(r: List<Any?>) = RawJson(r.joinToString(", ", "[", "]") { if (it is Double && it.isFinite()) it.toString() else Export.json(it) })
 }
 
 enum class ControlKind(val key: String) {

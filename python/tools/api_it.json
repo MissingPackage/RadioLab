@@ -131,5 +131,15 @@
  "radiolab.files.save_csv": "Scrive colonne di uguale lunghezza: files.save_csv(\"results/rssi.csv\", time_s=t, rssi_dbm=r). I NaN restano vuoti.",
  "radiolab.files.load_csv": "Colonne come dizionario di array. I numeri diventano virgola mobile, con NaN per le celle vuote; il resto rimane testo.",
  "radiolab.files.save_json": "Scrive dizionari, liste, numeri e array in JSON.",
- "radiolab.files.load_json": "Legge un file JSON."
+ "radiolab.files.load_json": "Legge un file JSON.",
+ "radiolab.widgets": "Controlli dentro un notebook: muovendone uno la funzione riparte e la sua uscita si ridisegna.\n\n    @widgets.interact(frequenza=(1, 100), ampiezza=(0.0, 2.0), onda=[\"seno\", \"quadra\"])\n    def mostra(frequenza, ampiezza, onda):\n        ...\n        plot.line(t, y)\n\nPer quasi tutti i controlli basta una forma breve: `(minimo, massimo)` o `(minimo, massimo, passo)` è un cursore; una lista o un dizionario è un menù; `True` o `False` è un interruttore; un numero è un campo numerico e un testo un campo di testo. Le classi qui sotto regolano tutto il resto.\n\nMentre un controllo si muove conta solo il suo ultimo valore: un calcolo reso inutile da un valore più recente viene fermato. In un programma che non è un notebook i controlli non ci sono, e la funzione viene eseguita una volta con i valori iniziali.",
+ "radiolab.widgets.interact": "Mostra i controlli per gli argomenti di una funzione e la esegue a ogni cambiamento.\n\nSi usa come decoratore, o come `widgets.interact(funzione, x=(0, 10))`. Gli argomenti con un valore predefinito che non vengono nominati ricevono un controllo da quel valore. La funzione torna indietro invariata.\n\nEsempio:\n    @widgets.interact(frequenza=(1, 100), ampiezza=(0.0, 2.0))\n    def mostra(frequenza, ampiezza):\n        plot.line(t, ampiezza * np.sin(2 * np.pi * frequenza * t))",
+ "radiolab.widgets.Slider": "Un numero fra due limiti. Si muove per numeri interi con un passo intero, oppure senza passo se i limiti sono interi e distanti almeno 10.\n\nEsempio: widgets.Slider(0, 20, value=8, label=\"SNR\", unit=\"dB\")",
+ "radiolab.widgets.RangeSlider": "Un intervallo fra due limiti: la funzione riceve una coppia.\n\nEsempio: widgets.RangeSlider(0, 500, value=(100, 300), label=\"Banda\", unit=\"Hz\")",
+ "radiolab.widgets.Dropdown": "Uno fra più valori. Con un dizionario si vedono le chiavi e la funzione riceve i valori.\n\nEsempio: widgets.Dropdown({\"Hann\": \"hann\", \"Nessuna\": \"boxcar\"}, label=\"Finestra\")",
+ "radiolab.widgets.Checkbox": "Sì o no.\n\nEsempio: widgets.Checkbox(True, label=\"Mostra il rumore\")",
+ "radiolab.widgets.Button": "Esegue la funzione quando viene toccato: quella volta la funzione riceve True, le altre False.\n\nEsempio: widgets.Button(\"Nuovo rumore\")",
+ "radiolab.widgets.Number": "Un numero scritto con la tastiera, volendo entro dei limiti.\n\nEsempio: widgets.Number(868.35, low=300, high=928, label=\"Frequenza\", unit=\"MHz\")",
+ "radiolab.widgets.Text": "Una riga di testo.\n\nEsempio: widgets.Text(\"CAFE\", label=\"Messaggio\")",
+ "radiolab.widgets.File": "Un file del progetto, scelto da un menù: la funzione riceve il suo percorso, o None se non ce ne sono.\n\nEsempio: widgets.File(\"*.csv\", label=\"Registrazione\")"
 }
