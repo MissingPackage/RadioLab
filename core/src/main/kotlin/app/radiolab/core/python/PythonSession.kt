@@ -2,7 +2,10 @@ package app.radiolab.core.python
 
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
@@ -130,6 +133,7 @@ sealed interface PythonEvent {
  */
 class PythonSession(
     private val connector: PythonConnector,
+    private val library: AppLibrary = AppFunctions,
     private val graceMillis: Long = 2500,
     /** A computation started by a control goes on for this long after a newer value has arrived. */
     private val patienceMillis: Long = 300,
@@ -139,7 +143,10 @@ class PythonSession(
     private class Link(val process: PythonProcess, val frames: Frames)
 
     private val control = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "python-control").apply { isDaemon = true } }
-    private val calls = Executors.newSingleThreadExecutor { r -> Thread(r, "python-calls").apply { isDaemon = true } }
+    private val calls = Executors.newCachedThreadPool { r -> Thread(r, "python-calls").apply { isDaemon = true } }
+
+    /** Calls of the program still to be answered, by their number. */
+    private val pending = ConcurrentHashMap<Any, Future<*>>()
 
     // Everything below is touched only by the control thread.
     private var link: Link? = null
@@ -169,6 +176,8 @@ class PythonSession(
 
     private fun launch(request: RunRequest) {
         val l = link ?: open() ?: return
+        // A program starts from a clean state; cells and console lines go on using what is open.
+        if (request.mode == RunMode.FILE) library.release()
         begin(null, request.timeoutSeconds)
         send(
             l,
@@ -221,7 +230,7 @@ class PythonSession(
         onEvent(PythonEvent.Started(run, group))
         timeoutSeconds?.let { limit ->
             ticker = control.scheduleAtFixedRate({
-                if (!waitingForInput) spentMillis += TICK
+                if (!waitingForInput && !library.waitingForUser) spentMillis += TICK
                 if (spentMillis >= limit * 1000L && status.phase == PythonPhase.RUNNING) {
                     timedOut = true
                     interrupt()
@@ -315,10 +324,13 @@ class PythonSession(
         change(PythonPhase.STOPPING)
         val number = run
         send(l, mapOf("type" to "stop", "run" to number))
+        cancelCalls()
         killer = control.schedule({
             if (!finished && run == number) close(RunOutcome.KILLED)
         }, graceMillis, TimeUnit.MILLISECONDS)
     }
+
+    private fun cancelCalls() = pending.values.forEach { it.cancel(true) }
 
     /** Ends the process. A program that was running is reported with [outcome]. */
     private fun close(outcome: RunOutcome) {
@@ -327,6 +339,8 @@ class PythonSession(
         moves.clear()
         waiting = null
         l.process.kill()
+        cancelCalls()
+        library.release()
         if (!finished) finish(if (outcome == RunOutcome.KILLED && timedOut) RunOutcome.TIMED_OUT else outcome, (System.nanoTime() - startNanos) / 1e9, null, processEnded = true)
         onEvent(PythonEvent.Variables(emptyList()))
         change(PythonPhase.OFF, null)
@@ -352,7 +366,14 @@ class PythonSession(
                 return
             }
             if (frame.type == "call") {
-                calls.execute { reply(l, frame) }
+                val id = frame.header["id"] ?: continue
+                val work = FutureTask({ reply(l, id, frame) }, null)
+                pending[id] = work
+                calls.execute(work)
+                continue
+            }
+            if (frame.type == "cancel") {
+                pending[frame.header["id"] ?: continue]?.cancel(true)
                 continue
             }
             // Waiting for each event keeps memory bounded: a program that prints without end is slowed down by the pipe.
@@ -366,15 +387,24 @@ class PythonSession(
         }
     }
 
-    private fun reply(l: Link, frame: Frame) {
-        val id = frame.header["id"]
+    private fun reply(l: Link, id: Any, frame: Frame) {
+        var reported = 0L
         try {
-            val a = AppFunctions.call(frame.header.text("name").orEmpty(), frame.header.obj("args").orEmpty(), frame.blob)
+            val a = library.call(frame.header.text("name").orEmpty(), frame.header.obj("args").orEmpty(), frame.blob) { done, total ->
+                val now = System.nanoTime()
+                if (done == total || now - reported > PROGRESS_NANOS) {
+                    reported = now
+                    send(l, mapOf("type" to "progress", "id" to id, "done" to done, "total" to total))
+                }
+            }
             send(l, mapOf("type" to "reply", "id" to id, "value" to a.value), a.blob)
-        } catch (e: RefusedException) {
-            send(l, mapOf("type" to "reply", "id" to id, "error" to e.message, "code" to e.code))
         } catch (e: Exception) {
-            send(l, mapOf("type" to "reply", "id" to id, "error" to (e.message ?: e.javaClass.simpleName), "code" to "failed"))
+            // Writing to the channel with the thread interrupted could close it.
+            Thread.interrupted()
+            val code = if (e is InterruptedException) "cancelled" else (e as? RefusedException)?.code ?: "failed"
+            send(l, mapOf("type" to "reply", "id" to id, "error" to if (e is InterruptedException) "Cancelled" else e.message ?: e.javaClass.simpleName, "code" to code))
+        } finally {
+            pending.remove(id)
         }
     }
 
@@ -415,5 +445,6 @@ class PythonSession(
 
     private companion object {
         const val TICK = 100L
+        const val PROGRESS_NANOS = 100_000_000L
     }
 }

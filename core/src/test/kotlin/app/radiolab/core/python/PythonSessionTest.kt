@@ -39,27 +39,16 @@ class PythonSessionTest {
     @get:Rule val folder = TemporaryFolder()
 
     private val python: String? = System.getenv("RADIOLAB_PYTHON")
-    private val source = File(System.getenv("RADIOLAB_PYTHON_SOURCE") ?: "../python/src").absolutePath
     private val events = LinkedBlockingQueue<PythonEvent>()
     private lateinit var session: PythonSession
     private var processes = 0
 
     @Before fun start() {
         assumeTrue(python != null)
-        session = PythonSession(connector(python!!), graceMillis = 700) { events += it }
+        session = PythonSession(computerPython(python!!) { processes++ }, graceMillis = 700) { events += it }
     }
 
     @After fun end() { if (python != null) session.shutdown() }
-
-    private fun connector(program: String) = PythonConnector {
-        val p = ProcessBuilder(program, "-m", "radiolab_host").redirectError(ProcessBuilder.Redirect.INHERIT).apply { environment()["PYTHONPATH"] = source }.start()
-        processes++
-        object : PythonProcess {
-            override val input = p.inputStream
-            override val output = p.outputStream
-            override fun kill() { p.destroyForcibly() }
-        }
-    }
 
     private fun begin(code: String, mode: RunMode = RunMode.FILE, timeout: Int? = null) =
         session.run(RunRequest(mode, code, folder.root.path, folder.root.path + "/main.py", timeout))
@@ -205,10 +194,10 @@ class PythonSessionTest {
     }
 
     @Test fun aMissingInterpreterIsExplained() {
-        val other = PythonSession(connector("/nonexistent/python")) { events += it }
+        val other = PythonSession(computerPython("/nonexistent/python")) { events += it }
         other.run(RunRequest(RunMode.FILE, "", folder.root.path, "main.py"))
         assertFalse((until<StartFailed>().last() as StartFailed).reason.isBlank())
-        val silent = PythonSession(connector("/bin/true")) { events += it }
+        val silent = PythonSession(computerPython("/bin/true")) { events += it }
         silent.start()
         until<StartFailed>()
     }

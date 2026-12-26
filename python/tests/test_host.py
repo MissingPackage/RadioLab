@@ -136,3 +136,40 @@ def test_packages_are_listed(session):
     found = {p["name"].lower(): p["version"] for p in session.until("packages")[-1][0]["packages"]}
     assert found["numpy"] and found["scipy"]
     assert os.path.isdir(session.folder)
+
+
+def test_printed_text_does_not_wait_for_the_end_of_a_computation(session):
+    seen = []
+    session.on["stdout"] = lambda h, b: seen.append((time.monotonic(), h["text"]))
+    session.start("import time\nend = time.monotonic() + 0.5\nprint('a')\nprint('b')\nwhile time.monotonic() < end: pass")
+    session.until("finished")
+    end = time.monotonic()
+    assert "".join(t for _, t in seen) == "a\nb\n"
+    assert end - seen[-1][0] > 0.1
+
+
+def test_a_long_operation_reports_and_can_be_cancelled(session):
+    def answer(header, blob):
+        for done in (1, 2):
+            session.channel.send({"type": "progress", "id": header["id"], "done": done, "total": 9})
+        if header["name"] == "short":
+            session.channel.send({"type": "reply", "id": header["id"], "value": 5})
+    session.on["call"] = answer
+    r = session.run("from radiolab_host import bridge\ndef p(a, b): print(a, b)\nprint(bridge.call('short', progress=p, name='x')[0])")
+    assert r.text() == "1 9\n2 9\n5\n"
+    r = session.run("from radiolab_host import bridge\ndef p(a, b): 1 / 0\nbridge.call('long', progress=p)")
+    assert r.status == "error" and len(r.all("cancel")) == 1
+
+
+def test_asyncio_can_be_stopped(session):
+    n = session.start("import asyncio\nprint('go')\nasyncio.run(asyncio.sleep(60))")
+    session.until("stdout")
+    time.sleep(0.2)
+    session.channel.send({"type": "stop", "run": n})
+    assert session.until("finished")[-1][0]["status"] == "stopped"
+
+
+def test_await_works_outside_functions_in_cells(session):
+    assert session.cell("import asyncio\nawait asyncio.sleep(0)\nx = await asyncio.sleep(0, 7)").status == "ok"
+    assert session.cell("await asyncio.sleep(0, x)").all("value")[0]["text"] == "7"
+    assert session.cell("asyncio.run(asyncio.sleep(0, 8))").all("value")[0]["text"] == "8"

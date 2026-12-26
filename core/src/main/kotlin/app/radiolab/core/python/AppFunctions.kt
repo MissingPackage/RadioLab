@@ -14,17 +14,11 @@ import app.radiolab.core.subghz.SyntheticProtocol
 import java.util.Random
 import kotlin.math.abs
 
-/** What a program gets back from a function of the app. */
-class Answer(val value: Any?, val blob: ByteArray = Frame.EMPTY)
-
-/** A refusal with a stable [code] and a message for the author of the program. */
-class RefusedException(message: String, val code: String = "error") : Exception(message)
-
 /**
- * Functions of the app that Python programs can call, so that each parser exists only once.
+ * Parsers and computations of the app for Python programs, so that each exists only once.
  * Results are always in English: a program must behave the same whatever the interface language.
  */
-object AppFunctions {
+object AppFunctions : AppLibrary {
     private val table: Map<String, (Map<String, Any?>, ByteArray) -> Answer> = mapOf(
         "ble.parse" to { _, blob -> advertisement(blob) },
         "subghz.parse" to { a, _ -> recording(a.text("text").orEmpty()) },
@@ -36,7 +30,7 @@ object AppFunctions {
 
     val names: Set<String> get() = table.keys
 
-    fun call(name: String, arguments: Map<String, Any?>, blob: ByteArray): Answer {
+    override fun call(name: String, arguments: Map<String, Any?>, blob: ByteArray, progress: (Long, Long) -> Unit): Answer {
         val f = table[name] ?: throw RefusedException("This version of the app has no function named $name", "unknown_function")
         return I18n.within(Language.ENGLISH) { f(arguments, blob) }
     }

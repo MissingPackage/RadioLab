@@ -22,7 +22,7 @@ import numbers
 
 from radiolab_host import bridge
 
-__all__ = ["interact", "Slider", "RangeSlider", "Dropdown", "Checkbox", "Button", "Number", "Text", "File"]
+__all__ = ["interact", "Slider", "RangeSlider", "Dropdown", "Checkbox", "Button", "Number", "Text", "File", "Device"]
 
 _ids = itertools.count(1)
 
@@ -256,6 +256,20 @@ class File(Control):
 
     def _read(self, value):
         return self.names[int(value)] if 0 <= int(value) < len(self.names) else None
+
+
+class Device(Dropdown):
+    """One of the devices you registered in the app: the function receives its name, which `ble` and `flipper` accept.
+
+    Example: widgets.Device(flipper=True, label="Transmitter")
+    """
+
+    def __init__(self, value=None, flipper=False, label=None):
+        from . import devices
+        names = [d.name for d in (devices.flippers() if flipper else devices.own())]
+        if not names:
+            raise ValueError("No " + ("Flipper" if flipper else "device") + " is registered: open it in the BLE section of the app and say that it is yours")
+        super().__init__(names, value, label)
 
 
 def _control(what):

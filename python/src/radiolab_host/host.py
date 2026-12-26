@@ -3,12 +3,14 @@
 import ast
 import builtins
 import ctypes
+import inspect
 import io
 import linecache
 import os
 import platform
 import queue
 import re
+import selectors
 import sys
 import threading
 import time
@@ -24,6 +26,18 @@ _real_sleep = time.sleep
 _ORDERED = {"plot", "image", "value", "controls", "area", "error"}
 
 _COMMAND = re.compile(r"[%!]")
+
+
+class _Selector(selectors.DefaultSelector):
+    """What asyncio waits on, in short steps: a stop is noticed only between two instructions."""
+
+    def select(self, timeout=None):
+        end = None if timeout is None else time.monotonic() + timeout
+        while True:
+            left = 0.05 if end is None else min(0.05, end - time.monotonic())
+            found = super().select(max(left, 0))
+            if found or end is not None and time.monotonic() >= end:
+                return found
 
 
 class _Stream(io.TextIOBase):
@@ -52,10 +66,14 @@ class _Stream(io.TextIOBase):
             due = self._size >= _FLUSH_CHARS or time.monotonic() - self._last >= _FLUSH_SECONDS
         if due:
             self.flush()
+        else:
+            self._host.unsent.set()
         return len(text)
 
     def flush(self):
         with self._lock:
+            if not self._parts:
+                return
             text = "".join(self._parts)
             self._parts = []
             self._size = 0
@@ -95,6 +113,9 @@ class Host:
         self._groups = {}
         self._cell = None
         self._in_area = False
+        self._loop = None
+        #: Set when printed text is waiting to be sent.
+        self.unsent = threading.Event()
         self._thread = threading.Thread(target=self._work, name="python", daemon=True)
 
     # Life of the process
@@ -108,6 +129,7 @@ class Host:
         builtins.input = self._input
         builtins.display = self.display
         time.sleep = self._sleep
+        selectors.DefaultSelector = _Selector
         os.environ.setdefault("MPLBACKEND", "module://radiolab_host.pictures")
         os.environ.setdefault("MPLCONFIGDIR", os.path.join(self.home, "matplotlib"))
         self._fresh_namespace(None)
@@ -115,6 +137,7 @@ class Host:
         threading.stack_size(16 * 1024 * 1024)
         self._thread.start()
         threading.stack_size(0)
+        threading.Thread(target=self._flush, name="output", daemon=True).start()
         self.channel.send({
             "type": "hello", "python": platform.python_version(), "machine": platform.machine(),
             "pid": os.getpid(), "page_size": os.sysconf("SC_PAGE_SIZE"),
@@ -131,10 +154,19 @@ class Host:
                 self._answers.put(header.get("text", ""))
             elif kind == "configure":
                 bridge.settings.update(header.get("settings", {}))
-            elif kind == "reply":
+            elif kind in ("reply", "progress"):
                 bridge.answered(header, blob)
             else:
                 self._jobs.put(header)
+
+    def _flush(self):
+        """What was printed just before a long wait or computation must not stay hidden until its end."""
+        while True:
+            self.unsent.wait()
+            _real_sleep(_FLUSH_SECONDS)
+            self.unsent.clear()
+            self._out.flush()
+            self._err.flush()
 
     def _work(self):
         while True:
@@ -274,12 +306,33 @@ class Host:
         linecache.cache[name] = (len(code), None, lines, name)
         tree = self._parse(code, name)
         last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
-        exec(compile(tree, name, "exec", dont_inherit=True), self._namespace)
+        self._evaluate(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True))
         if last is not None:
-            value = eval(compile(ast.Expression(last.value), name, "eval", dont_inherit=True), self._namespace)
+            value = self._evaluate(compile(ast.Expression(last.value), name, "eval", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT, dont_inherit=True))
             if value is not None:
                 self._namespace["_"] = value
                 self.display(value)
+
+    def _evaluate(self, code):
+        """Runs compiled code. In cells and in the console `await` may be used outside functions, as in Jupyter."""
+        value = eval(code, self._namespace)
+        if not code.co_flags & inspect.CO_COROUTINE:
+            return value
+        import asyncio
+        if self._loop is None or self._loop.is_closed():
+            self._loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self._loop)
+        task = self._loop.create_task(value)
+        try:
+            return self._loop.run_until_complete(task)
+        except KeyboardInterrupt:
+            # The interrupted task must not go on together with the next cell.
+            task.cancel()
+            try:
+                self._loop.run_until_complete(task)
+            except (asyncio.CancelledError, KeyboardInterrupt):
+                pass
+            raise
 
     def _parse(self, code, name):
         try:
@@ -419,8 +472,6 @@ class Host:
         if seconds < 0:
             raise ValueError("sleep length must be non-negative")
         end = time.monotonic() + seconds
-        if seconds > 0.05 and threading.get_ident() == self._thread.ident:
-            self._out.flush()
         while True:
             left = end - time.monotonic()
             if left <= 0.05:

@@ -15,6 +15,7 @@ return the figure without showing it.
 
 import itertools
 import re
+import time
 
 import numpy as np
 
@@ -24,7 +25,7 @@ from .signals import Signal
 
 __all__ = [
     "figure", "Figure", "line", "scatter", "step", "stem", "bar", "band", "histogram", "density", "ecdf", "heatmap", "waveform", "spectrum",
-    "psd", "spectrogram", "constellation", "eye", "autocorrelation", "regression", "residuals", "roc", "ber",
+    "psd", "spectrogram", "constellation", "eye", "autocorrelation", "regression", "residuals", "roc", "ber", "live", "Live",
 ]
 
 COLORS = ("amber", "cyan", "rose", "violet")
@@ -101,8 +102,8 @@ class Figure:
 
     def _add(self, draw, x, y, label, color, **more):
         if y is None:
-            if isinstance(x, Signal):
-                x, y = x.time, x
+            if isinstance(getattr(x, "time", None), np.ndarray):
+                x, y = x.time, x  # A signal, or a recording of a device.
             else:
                 y = x
                 x = getattr(y, "index", None) if type(y).__module__.startswith("pandas") else None
@@ -243,7 +244,7 @@ def _split(options, **defaults):
 
 def _simple(draw, x, y, options):
     axes = _split(options)
-    if isinstance(x, Signal) and y is None:
+    if isinstance(getattr(x, "time", None), np.ndarray) and y is None:
         axes.setdefault("xlabel", _t("Tempo (s)", "Time (s)"))
     f = Figure(**axes)
     getattr(f, draw)(x, y, **options)
@@ -466,3 +467,57 @@ def autocorrelation(x, max_lag=100, **options):
     axes = _split(options, xlabel=_t("Ritardo (campioni)", "Lag (samples)"), ylabel=_t("Autocorrelazione", "Autocorrelation"))
     f = Figure(**axes).band(lags, np.full(len(r), -limit), np.full(len(r), limit), label=_t("compatibile con zero", "compatible with zero"), color="violet")
     return f.stem(lags, r, label=_t("autocorrelazione", "autocorrelation"), color="cyan").show()
+
+
+class Live:
+    """A plot redrawn while data arrive, at most a few times a second however fast they are added."""
+
+    def __init__(self, title="", xlabel="", ylabel="", window=None, ylim=None, scatter=False, every=0.25):
+        self.figure = Figure(title, xlabel, ylabel, ylim=ylim)
+        self.window = window
+        self.every = float(every)
+        self._draw = "points" if scatter else "line"
+        self._data = {}
+        self._last = 0.0
+
+    def add(self, x, y, label=""):
+        """Adds one point, or an array of points, to the series called `label`."""
+        xs, ys = self._data.setdefault(str(label), ([], []))
+        new_x, new_y = np.atleast_1d(x), np.atleast_1d(y)
+        if len(new_x) != len(new_y):
+            raise ValueError(f"x has {len(new_x)} values and y has {len(new_y)}")
+        xs.extend(new_x.tolist())
+        ys.extend(new_y.tolist())
+        if time.monotonic() - self._last >= self.every:
+            self.show()
+
+    def show(self):
+        """Redraws at once. With a `window` only the last stretch of that length on the horizontal axis is shown."""
+        latest = max((xs[-1] for xs, _ in self._data.values() if xs), default=None)
+        if latest is None:
+            return
+        self._last = time.monotonic()
+        self.figure._series = []
+        for label, (xs, ys) in self._data.items():
+            if self.window is not None:
+                old = next((i for i, v in enumerate(xs) if v >= latest - self.window), len(xs))
+                del xs[:old], ys[:old]
+            if xs:
+                self.figure._add(self._draw, xs, ys, label, None, **({"size": 3.0} if self._draw == "points" else {"dashed": False}))
+        self.figure.show()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.show()
+
+
+def live(title="", xlabel="", ylabel="", window=None, ylim=None, scatter=False, every=0.25):
+    """A plot to be filled while data arrive. Use it in a `with` block, which draws the last points at the end.
+
+    with plot.live("RSSI", "Time (s)", "dBm", window=30) as view:
+        for p in ble.stream("My Flipper", duration=60):
+            view.add(p.time - start, p.rssi)
+    """
+    return Live(title, xlabel, ylabel, window, ylim, scatter, every)

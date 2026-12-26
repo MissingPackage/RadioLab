@@ -9,15 +9,20 @@ Modules
     plot       interactive plots drawn by the app
     subghz     Flipper .sub recordings and teaching protocols
     protocols  BLE advertisements and BTHome data
+    ble        Bluetooth devices: listening, connecting, reading and writing
+    flipper    your Flipper Zero: information, battery, files and apps
+    devices    the devices you registered as yours
+    archive    measurements saved in the app
     files      results of the current project
     widgets    sliders, menus and buttons inside a notebook
 
 Units are written in the names of the arguments or in the documentation: hertz,
-seconds, decibels, degrees when a name ends in `_deg`. Everything these modules
-produce is computed by the phone: no signal is transmitted.
+seconds, decibels, degrees when a name ends in `_deg`. Signals made by `signals` and
+`subghz` are computed by the phone and never transmitted. Only `ble` and `flipper`
+use a radio, the Bluetooth of the phone.
 """
 
-from . import dsp, files, plot, protocols, signals, stats, subghz, widgets
+from . import archive, ble, devices, dsp, files, flipper, plot, protocols, signals, stats, subghz, widgets
 
-__all__ = ["dsp", "files", "plot", "protocols", "signals", "stats", "subghz", "widgets"]
+__all__ = ["archive", "ble", "devices", "dsp", "files", "flipper", "plot", "protocols", "signals", "stats", "subghz", "widgets"]
 __version__ = "2.1.0"
