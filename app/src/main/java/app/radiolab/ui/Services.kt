@@ -1,6 +1,8 @@
 package app.radiolab.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.radiolab.core.Language
+import app.radiolab.core.Tr
 import app.radiolab.core.ble.AdPacket
 import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconFormat
@@ -117,7 +119,11 @@ interface GattClientService {
     fun setNotify(id: Int, enabled: Boolean)
 }
 
-enum class AdvertisePower(val label: String) { LOW("Bassa"), MEDIUM("Media"), HIGH("Alta") }
+enum class AdvertisePower(label: Tr) {
+    LOW(Tr("Bassa", "Low")), MEDIUM(Tr("Media", "Medium")), HIGH(Tr("Alta", "High"));
+
+    val label: String by label
+}
 
 data class AdvertiseOptions(val intervalMillis: Int = 250, val power: AdvertisePower = AdvertisePower.MEDIUM, val includeName: Boolean = false)
 
@@ -212,6 +218,20 @@ class Services(
     val files: FileService,
     val registry: RegistryService,
     val sessions: SessionService,
+    val preferences: Preferences,
 )
 
-val LocalServices = staticCompositionLocalOf<Services> { error("Servizi non disponibili") }
+/** Small settings kept on the device: language, editor font size and the like. */
+interface Preferences {
+    fun get(key: String): String?
+    fun set(key: String, value: String?)
+
+    companion object { const val LANGUAGE = "language" }
+}
+
+/** Language in use and how to change it: the whole interface is rebuilt in the new one. */
+class LanguageSwitch(val current: Language, val choose: (Language) -> Unit)
+
+val LocalLanguage = staticCompositionLocalOf { LanguageSwitch(Language.ITALIAN) {} }
+
+val LocalServices = staticCompositionLocalOf<Services> { error("Services not available") }

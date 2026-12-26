@@ -1,5 +1,8 @@
 package app.radiolab.core.subghz
 
+import app.radiolab.core.PerLanguage
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
 import java.util.Random
 import kotlin.math.abs
 import kotlin.math.max
@@ -61,54 +64,78 @@ data class PulseChannel(
  * Fictional protocols, invented for RadioLab: they match no commercial product.
  */
 enum class SyntheticProtocol(
-    val title: String,
-    val coding: String,
+    title: Tr,
+    coding: Tr,
     val timeUnit: Double,
-    val fields: List<PacketField>,
-    val checkName: String,
-    val documentation: String,
+    fields: PerLanguage<List<PacketField>>,
+    checkName: Tr,
+    documentation: Tr,
 ) {
-    METEO(
-        "RL-1 Meteo", "Larghezza d'impulso (PWM)", 400.0,
-        listOf(
-            PacketField("ID", 8, "", 1.0, 0.0, 0.0, 255.0, 66.0, "Identificativo casuale scelto all'accensione del sensore."),
-            PacketField("Batteria scarica", 1, "", 1.0, 0.0, 0.0, 1.0, 0.0, "1 quando la pila va cambiata."),
-            PacketField("Canale", 3, "", 1.0, 0.0, 0.0, 7.0, 1.0, "Selettore di canale sul sensore."),
-            PacketField("Contatore", 4, "", 1.0, 0.0, 0.0, 15.0, 3.0, "Aumenta a ogni trasmissione: serve a scartare i duplicati."),
-            PacketField("Temperatura", 12, "°C", 0.1, -100.0, -40.0, 85.0, 21.4, "12 bit senza segno, 0,1 °C per unità, con −100 °C di offset."),
-            PacketField("Umidità", 8, "%", 0.5, 0.0, 0.0, 100.0, 48.0, "Passi da 0,5 %."),
-            PacketField("Riservato", 4, "", 1.0, 0.0, 0.0, 15.0, 0.0, "Sempre zero: allinea il pacchetto a un numero intero di byte."),
+    WEATHER(
+        Tr("RL-1 Meteo", "RL-1 Weather"), Tr("Larghezza d'impulso (PWM)", "Pulse width (PWM)"), 400.0,
+        PerLanguage {
+            listOf(
+                PacketField("ID", 8, "", 1.0, 0.0, 0.0, 255.0, 66.0, tr("Identificativo casuale scelto all'accensione del sensore.", "Random identifier chosen when the sensor is switched on.")),
+                PacketField(tr("Batteria scarica", "Battery low"), 1, "", 1.0, 0.0, 0.0, 1.0, 0.0, tr("1 quando la pila va cambiata.", "1 when the battery needs replacing.")),
+                PacketField(tr("Canale", "Channel"), 3, "", 1.0, 0.0, 0.0, 7.0, 1.0, tr("Selettore di canale sul sensore.", "Channel selector on the sensor.")),
+                PacketField(tr("Contatore", "Counter"), 4, "", 1.0, 0.0, 0.0, 15.0, 3.0, tr("Aumenta a ogni trasmissione: serve a scartare i duplicati.", "Increases at every transmission: used to discard duplicates.")),
+                PacketField(tr("Temperatura", "Temperature"), 12, "°C", 0.1, -100.0, -40.0, 85.0, 21.4, tr("12 bit senza segno, 0,1 °C per unità, con −100 °C di offset.", "12 bits unsigned, 0.1 °C per unit, with an offset of −100 °C.")),
+                PacketField(tr("Umidità", "Humidity"), 8, "%", 0.5, 0.0, 0.0, 100.0, 48.0, tr("Passi da 0,5 %.", "Steps of 0.5%.")),
+                PacketField(tr("Riservato", "Reserved"), 4, "", 1.0, 0.0, 0.0, 15.0, 0.0, tr("Sempre zero: allinea il pacchetto a un numero intero di byte.", "Always zero: it aligns the packet to a whole number of bytes.")),
+            )
+        },
+        Tr("CRC-8 (polinomio 0x31, iniziale 0x00)", "CRC-8 (polynomial 0x31, initial value 0x00)"),
+        Tr(
+            "Unità T = 400 µs. Sincronismo: impulso 8T, pausa 4T. Bit 0: impulso T, pausa 2T. Bit 1: impulso 2T, pausa T. " +
+                "40 bit di dati, dal più significativo, poi 8 bit di CRC. Il messaggio è ripetuto 3 volte con 10 ms di pausa.",
+            "Unit T = 400 µs. Sync: pulse 8T, gap 4T. Bit 0: pulse T, gap 2T. Bit 1: pulse 2T, gap T. " +
+                "40 data bits, most significant first, then 8 CRC bits. The message is repeated 3 times with a 10 ms gap.",
         ),
-        "CRC-8 (polinomio 0x31, iniziale 0x00)",
-        "Unità T = 400 µs. Sincronismo: impulso 8T, pausa 4T. Bit 0: impulso T, pausa 2T. Bit 1: impulso 2T, pausa T. " +
-            "40 bit di dati, dal più significativo, poi 8 bit di CRC. Il messaggio è ripetuto 3 volte con 10 ms di pausa.",
     ),
-    SUOLO(
-        "RL-2 Suolo", "Manchester", 250.0,
-        listOf(
-            PacketField("ID", 12, "", 1.0, 0.0, 0.0, 4095.0, 1234.0, "Identificativo a 12 bit."),
-            PacketField("Contatore", 4, "", 1.0, 0.0, 0.0, 15.0, 7.0, "Aumenta a ogni trasmissione."),
-            PacketField("Umidità del suolo", 8, "%", 0.5, 0.0, 0.0, 100.0, 35.5, "Passi da 0,5 %."),
-            PacketField("Temperatura", 8, "°C", 0.5, -40.0, -40.0, 87.5, 14.5, "Passi da 0,5 °C con offset −40 °C."),
+    SOIL(
+        Tr("RL-2 Suolo", "RL-2 Soil"), Tr("Manchester"), 250.0,
+        PerLanguage {
+            listOf(
+                PacketField("ID", 12, "", 1.0, 0.0, 0.0, 4095.0, 1234.0, tr("Identificativo a 12 bit.", "12-bit identifier.")),
+                PacketField(tr("Contatore", "Counter"), 4, "", 1.0, 0.0, 0.0, 15.0, 7.0, tr("Aumenta a ogni trasmissione.", "Increases at every transmission.")),
+                PacketField(tr("Umidità del suolo", "Soil moisture"), 8, "%", 0.5, 0.0, 0.0, 100.0, 35.5, tr("Passi da 0,5 %.", "Steps of 0.5%.")),
+                PacketField(tr("Temperatura", "Temperature"), 8, "°C", 0.5, -40.0, -40.0, 87.5, 14.5, tr("Passi da 0,5 °C con offset −40 °C.", "Steps of 0.5 °C with an offset of −40 °C.")),
+            )
+        },
+        Tr("CRC-8 (polinomio 0x07, iniziale 0x00)", "CRC-8 (polynomial 0x07, initial value 0x00)"),
+        Tr(
+            "Mezzo bit T = 250 µs, convenzione IEEE: 0 = alto→basso, 1 = basso→alto. Preambolo di 12 bit a 1, parola di sincronismo 0xD391, " +
+                "32 bit di dati e 8 bit di CRC. Il messaggio è ripetuto 2 volte con 12 ms di pausa.",
+            "Half bit T = 250 µs, IEEE convention: 0 = high→low, 1 = low→high. Preamble of 12 bits set to 1, sync word 0xD391, " +
+                "32 data bits and 8 CRC bits. The message is repeated 2 times with a 12 ms gap.",
         ),
-        "CRC-8 (polinomio 0x07, iniziale 0x00)",
-        "Mezzo bit T = 250 µs, convenzione IEEE: 0 = alto→basso, 1 = basso→alto. Preambolo di 12 bit a 1, parola di sincronismo 0xD391, " +
-            "32 bit di dati e 8 bit di CRC. Il messaggio è ripetuto 2 volte con 12 ms di pausa.",
     ),
-    VENTO(
-        "RL-3 Vento", "Distanza fra impulsi (PPM)", 500.0,
-        listOf(
-            PacketField("ID", 8, "", 1.0, 0.0, 0.0, 255.0, 17.0, "Identificativo a 8 bit."),
-            PacketField("Velocità", 10, "m/s", 0.1, 0.0, 0.0, 60.0, 4.7, "10 bit, 0,1 m/s per unità."),
-            PacketField("Direzione", 4, "°", 22.5, 0.0, 0.0, 337.5, 225.0, "Rosa dei venti in 16 settori da 22,5°."),
-            PacketField("Batteria", 2, "/3", 1.0, 0.0, 0.0, 3.0, 3.0, "Quattro livelli di carica."),
+    WIND(
+        Tr("RL-3 Vento", "RL-3 Wind"), Tr("Distanza fra impulsi (PPM)", "Pulse distance (PPM)"), 500.0,
+        PerLanguage {
+            listOf(
+                PacketField("ID", 8, "", 1.0, 0.0, 0.0, 255.0, 17.0, tr("Identificativo a 8 bit.", "8-bit identifier.")),
+                PacketField(tr("Velocità", "Speed"), 10, "m/s", 0.1, 0.0, 0.0, 60.0, 4.7, tr("10 bit, 0,1 m/s per unità.", "10 bits, 0.1 m/s per unit.")),
+                PacketField(tr("Direzione", "Direction"), 4, "°", 22.5, 0.0, 0.0, 337.5, 225.0, tr("Rosa dei venti in 16 settori da 22,5°.", "Compass rose in 16 sectors of 22.5°.")),
+                PacketField(tr("Batteria", "Battery"), 2, "/3", 1.0, 0.0, 0.0, 3.0, 3.0, tr("Quattro livelli di carica.", "Four charge levels.")),
+            )
+        },
+        Tr("XOR dei tre byte di dati", "XOR of the three data bytes"),
+        Tr(
+            "Impulsi tutti uguali da T = 500 µs; l'informazione sta nella pausa che segue: 2T = 0, 4T = 1. Sincronismo: impulso T e pausa 8T. " +
+                "24 bit di dati, 8 bit di controllo e un impulso finale. Il messaggio è ripetuto 4 volte con 15 ms di pausa.",
+            "All pulses are T = 500 µs; the information is in the gap that follows: 2T = 0, 4T = 1. Sync: pulse T and gap 8T. " +
+                "24 data bits, 8 check bits and a final pulse. The message is repeated 4 times with a 15 ms gap.",
         ),
-        "XOR dei tre byte di dati",
-        "Impulsi tutti uguali da T = 500 µs; l'informazione sta nella pausa che segue: 2T = 0, 4T = 1. Sincronismo: impulso T e pausa 8T. " +
-            "24 bit di dati, 8 bit di controllo e un impulso finale. Il messaggio è ripetuto 4 volte con 15 ms di pausa.",
     );
 
-    val payloadBits: Int = fields.sumOf { it.bits }
+    val title: String by title
+    val coding: String by coding
+    val fields: List<PacketField> by fields
+    val checkName: String by checkName
+    val documentation: String by documentation
+
+    val payloadBits: Int = this.fields.sumOf { it.bits }
 
     fun packetBits(values: List<Double>): IntArray {
         require(values.size == fields.size)
@@ -125,9 +152,9 @@ enum class SyntheticProtocol(
     fun check(payload: IntArray): Int {
         val bytes = Bits.toBytes(payload)
         return when (this) {
-            METEO -> Crc.crc8(bytes, 0x31, 0)
-            SUOLO -> Crc.crc8(bytes, 0x07, 0)
-            VENTO -> bytes.fold(0) { a, b -> a xor b }
+            WEATHER -> Crc.crc8(bytes, 0x31, 0)
+            SOIL -> Crc.crc8(bytes, 0x07, 0)
+            WIND -> bytes.fold(0) { a, b -> a xor b }
         }
     }
 
@@ -138,17 +165,17 @@ enum class SyntheticProtocol(
         val t = timeUnit
         fun put(high: Boolean, units: Double) = SubParser.append(out, Pulse(high, units * t))
         when (this) {
-            METEO -> repeat(3) {
+            WEATHER -> repeat(3) {
                 put(true, 8.0); put(false, 4.0)
                 for (b in bits) { put(true, 1.0 + b); put(false, 2.0 - b) }
                 SubParser.append(out, Pulse(false, 10_000.0))
             }
-            SUOLO -> repeat(2) {
+            SOIL -> repeat(2) {
                 val all = IntArray(12) { 1 } + Bits.fromInt(0xD391, 16) + bits
                 for (b in all) { put(b == 0, 1.0); put(b == 1, 1.0) }
                 SubParser.append(out, Pulse(false, 12_000.0))
             }
-            VENTO -> repeat(4) {
+            WIND -> repeat(4) {
                 put(true, 1.0); put(false, 8.0)
                 for (b in bits) { put(true, 1.0); put(false, 2.0 + 2 * b) }
                 put(true, 1.0)
@@ -164,7 +191,7 @@ enum class SyntheticProtocol(
         fun close(p: Pulse, high: Boolean, units: Double) = p.high == high && abs(p.micros - units * timeUnit) <= tolerance * units * timeUnit
         val need = payloadBits + 8
         when (this) {
-            METEO -> {
+            WEATHER -> {
                 var i = 0
                 while (i + 1 + 2 * need < pulses.size) {
                     if (close(pulses[i], true, 8.0) && close(pulses[i + 1], false, 4.0)) {
@@ -187,7 +214,7 @@ enum class SyntheticProtocol(
                     i++
                 }
             }
-            VENTO -> {
+            WIND -> {
                 var i = 0
                 while (i + 2 * need + 2 < pulses.size) {
                     if (close(pulses[i], true, 1.0) && close(pulses[i + 1], false, 8.0)) {
@@ -208,7 +235,7 @@ enum class SyntheticProtocol(
                     i++
                 }
             }
-            SUOLO -> {
+            SOIL -> {
                 // Each duration becomes an integer number of half bits; then look for the sync word in both phases.
                 val half = ArrayList<Int>()
                 val origin = ArrayList<Int>()

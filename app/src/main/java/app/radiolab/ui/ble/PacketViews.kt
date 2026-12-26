@@ -33,6 +33,7 @@ import app.radiolab.core.ble.Bytes
 import app.radiolab.core.ble.DecodedBeacon
 import app.radiolab.core.ble.PacketDiff
 import app.radiolab.core.ble.PacketExplainer
+import app.radiolab.core.tr
 import app.radiolab.ui.components.Body
 import app.radiolab.ui.components.ChipChoice
 import app.radiolab.ui.components.LabChip
@@ -70,7 +71,7 @@ fun ByteGrid(raw: ByteArray, fields: List<ByteField>, selected: Int?, changed: S
                     .background(if (on) MaterialTheme.colorScheme.primaryContainer else if (field % 2 == 0) Lab.PanelHigh else Lab.Screen)
                     .border(1.5.dp, if (i in changed) Lab.Rose else if (on) Lab.Amber else Lab.Line, shape)
                     .clickable { onSelect(i) }
-                    .semantics { contentDescription = "Byte $i: ${Bytes.hex(raw[i])}" + (if (field >= 0) ", ${fields[field].name}" else "") + if (i in changed) ", cambiato" else "" }
+                    .semantics { contentDescription = "Byte $i: ${Bytes.hex(raw[i])}" + (if (field >= 0) ", ${fields[field].name}" else "") + if (i in changed) tr(", cambiato", ", changed") else "" }
                     .defaultMinSize(minWidth = 38.dp, minHeight = 42.dp).padding(horizontal = 4.dp, vertical = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
@@ -94,7 +95,7 @@ fun FieldCard(raw: ByteArray, f: ByteField) {
         Mono("hex  ${Bytes.hex(bytes)}", color = Lab.TextDim)
         if (bytes.size <= 4) Mono("bin  ${Bytes.binary(bytes)}", color = Lab.TextDim)
         Mono("dec  ${Bytes.decimal(bytes)}", color = Lab.TextDim)
-        Small(if (f.length == 1) "Byte ${f.offset}" else "Byte da ${f.offset} a ${f.offset + f.length - 1}")
+        Small(if (f.length == 1) "Byte ${f.offset}" else tr("Byte da ${f.offset} a ${f.offset + f.length - 1}", "Bytes ${f.offset} to ${f.offset + f.length - 1}"))
     }
 }
 
@@ -109,8 +110,8 @@ fun PacketInspector(raw: ByteArray, base: ByteBase, onBase: (ByteBase) -> Unit, 
     val f = selected?.let { i -> fields.firstOrNull { i in it.offset until it.offset + it.length } }
     when {
         f != null -> FieldCard(raw, f)
-        selected != null -> Small("Questo byte non appartiene a nessuna struttura riconosciuta.")
-        else -> Small("Tocca un byte per sapere cosa significa. ${raw.size} byte in ${packet.structures.size} strutture.")
+        selected != null -> Small(tr("Questo byte non appartiene a nessuna struttura riconosciuta.", "This byte does not belong to any recognised structure."))
+        else -> Small(tr("Tocca un byte per sapere cosa significa. ${raw.size} byte in ${packet.structures.size} strutture.", "Tap a byte to find out what it means. ${raw.size} bytes in ${packet.structures.size} structures."))
     }
     packet.error?.let { Note(it, NoteKind.ERROR) }
 }
@@ -127,24 +128,24 @@ fun PacketComparison(before: ByteArray, after: ByteArray, base: ByteBase, onBase
     val diff = remember(before, after) { PacketDiff.between(before, after) }
     var selected by remember(before.size, after.size) { mutableStateOf<Int?>(null) }
     ChipChoice(ByteBase.values().toList(), base, { it.label }, onSelect = onBase)
-    Small("Prima")
+    Small(tr("Prima", "Before"))
     ByteGrid(before, diff.before, selected, diff.changedOffsets, base) { selected = it }
-    Small("Dopo")
+    Small(tr("Dopo", "After"))
     ByteGrid(after, diff.after, selected, diff.changedOffsets, base) { selected = it }
     selected?.let { i ->
         val a = diff.before.firstOrNull { i in it.offset until it.offset + it.length }
         val b = diff.after.firstOrNull { i in it.offset until it.offset + it.length }
-        if (diff.sameLayout && a != null && b != null && a.value != b.value) Body("${b.name}: da ${a.value} a ${b.value}.")
+        if (diff.sameLayout && a != null && b != null && a.value != b.value) Body(tr("${b.name}: da ${a.value} a ${b.value}.", "${b.name}: from ${a.value} to ${b.value}."))
         (b ?: a)?.let { FieldCard(if (b != null) after else before, it) }
     }
-    if (diff.changes.isEmpty()) Note("I due pacchetti sono identici.") else {
-        Small(if (diff.changedOffsets.size == 1) "1 byte cambiato (▲)" else "${diff.changedOffsets.size} byte cambiati (▲)")
-        if (!diff.sameLayout) Note("I due pacchetti hanno una struttura diversa: i campi non si possono confrontare a coppie.", NoteKind.WARNING)
+    if (diff.changes.isEmpty()) Note(tr("I due pacchetti sono identici.", "The two packets are identical.")) else {
+        Small(if (diff.changedOffsets.size == 1) tr("1 byte cambiato (▲)", "1 byte changed (▲)") else tr("${diff.changedOffsets.size} byte cambiati (▲)", "${diff.changedOffsets.size} bytes changed (▲)"))
+        if (!diff.sameLayout) Note(tr("I due pacchetti hanno una struttura diversa: i campi non si possono confrontare a coppie.", "The two packets have a different structure: their fields cannot be compared pair by pair."), NoteKind.WARNING)
         for (c in diff.changes) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Mono(c.before ?: "assente", color = Lab.TextDim)
+            Mono(c.before ?: tr("assente", "absent"), color = Lab.TextDim)
             Text("→", Modifier.width(28.dp), textAlign = TextAlign.Center, color = Lab.TextDim)
-            Mono(c.after ?: "assente", color = Lab.AmberText)
+            Mono(c.after ?: tr("assente", "absent"), color = Lab.AmberText)
         }
     }
 }
@@ -162,8 +163,8 @@ private fun readPacket(text: String, s: BleState): ByteArray? {
 private class Sample(val label: String, val now: String, val before: String?, val serviceUuid: String?)
 
 private val SAMPLES: List<Sample> = listOf(
-    Sample("Cattura da Flipper", "4001620CBC0E431800020C08023606", "4001620CBC0E431800020208023606", "FCD2"),
-    Sample("Esempio BTHome", "0201060A16D2FC4002CA0903BF13", null, null),
+    Sample(tr("Cattura da Flipper", "Flipper capture"), "4001620CBC0E431800020C08023606", "4001620CBC0E431800020208023606", "FCD2"),
+    Sample(tr("Esempio BTHome", "BTHome example"), "0201060A16D2FC4002CA0903BF13", null, null),
 ) + app.radiolab.core.ble.FlipperPackets.let { f ->
     f.all(app.radiolab.core.ble.FlipperPackets.Telemetry()).zip(f.all(app.radiolab.core.ble.FlipperPackets.Telemetry(voltageMv = 4098, currentMa = 31, batteryCentiC = 2851, count = 43, uptime = 86)))
         .map { (a, b) -> Sample(a.first, Bytes.hex(b.second, ""), Bytes.hex(a.second, ""), null) }
@@ -175,17 +176,17 @@ internal fun PacketsTool(s: BleState) {
     val before = remember(s.previousText, s.serviceDataOnly, s.serviceUuid) { readPacket(s.previousText, s) }
     LabPane(
         plots = {
-            Panel(if (s.compare) "Confronto" else "Pacchetto") {
+            Panel(if (s.compare) tr("Confronto", "Comparison") else tr("Pacchetto", "Packet")) {
                 when {
-                    now == null -> Note("Scrivi una sequenza esadecimale valida: due cifre per ogni byte.", NoteKind.ERROR)
-                    s.compare && before == null -> Note("Il pacchetto precedente non è una sequenza esadecimale valida.", NoteKind.ERROR)
+                    now == null -> Note(tr("Scrivi una sequenza esadecimale valida: due cifre per ogni byte.", "Write a valid hexadecimal sequence: two digits per byte."), NoteKind.ERROR)
+                    s.compare && before == null -> Note(tr("Il pacchetto precedente non è una sequenza esadecimale valida.", "The previous packet is not a valid hexadecimal sequence."), NoteKind.ERROR)
                     s.compare -> PacketComparison(before!!, now, s.base) { s.base = it }
                     else -> PacketInspector(now, s.base, { s.base = it })
                 }
             }
         },
         controls = {
-            Panel("Esempi") {
+            Panel(tr("Esempi", "Examples")) {
                 WrapRow(horizontal = 6.dp, vertical = 6.dp) {
                     for (e in SAMPLES) LabChip(e.label, e.now == s.packetText) {
                         s.packetText = e.now
@@ -194,16 +195,16 @@ internal fun PacketsTool(s: BleState) {
                         if (e.before != null) s.previousText = e.before else s.compare = false
                     }
                 }
-                Small("La cattura da Flipper è un pacchetto vero ricevuto da un telefono. Gli altri sono costruiti byte per byte secondo le specifiche o il codice dell'app BLE Beacon: valori simulati.")
+                Small(tr("La cattura da Flipper è un pacchetto vero ricevuto da un telefono. Gli altri sono costruiti byte per byte secondo le specifiche o il codice dell'app BLE Beacon: valori simulati.", "The Flipper capture is a real packet received by a phone. The others are built byte by byte from the specifications or the code of the BLE Beacon app: simulated values."))
             }
-            Panel("Pacchetto") {
-                LabSwitch("Solo dati di servizio", s.serviceDataOnly, detail = "Senza lunghezza, tipo e UUID, come li mostrano molte app") { s.serviceDataOnly = it }
-                if (s.serviceDataOnly) LabField("UUID del servizio (16 bit)", s.serviceUuid, error = if (Bytes.parseHex(s.serviceUuid)?.size != 2) "Quattro cifre esadecimali, per esempio FCD2" else null) { s.serviceUuid = it }
-                LabField("Byte in esadecimale", s.packetText, singleLine = false) { s.packetText = it }
-                LabSwitch("Confronta col precedente", s.compare) { s.compare = it }
-                if (s.compare) LabField("Pacchetto precedente", s.previousText, singleLine = false) { s.previousText = it }
+            Panel(tr("Pacchetto", "Packet")) {
+                LabSwitch(tr("Solo dati di servizio", "Service data only"), s.serviceDataOnly, detail = tr("Senza lunghezza, tipo e UUID, come li mostrano molte app", "Without length, type and UUID, as many apps show them")) { s.serviceDataOnly = it }
+                if (s.serviceDataOnly) LabField(tr("UUID del servizio (16 bit)", "Service UUID (16 bit)"), s.serviceUuid, error = if (Bytes.parseHex(s.serviceUuid)?.size != 2) tr("Quattro cifre esadecimali, per esempio FCD2", "Four hexadecimal digits, for example FCD2") else null) { s.serviceUuid = it }
+                LabField(tr("Byte in esadecimale", "Bytes in hexadecimal"), s.packetText, singleLine = false) { s.packetText = it }
+                LabSwitch(tr("Confronta col precedente", "Compare with the previous"), s.compare) { s.compare = it }
+                if (s.compare) LabField(tr("Pacchetto precedente", "Previous packet"), s.previousText, singleLine = false) { s.previousText = it }
             }
-            now?.let { raw -> BeaconDecoder.decode(raw)?.let { b -> Panel(b.format.label) { BeaconSummary(b) } } ?: Note("Formato non riconosciuto fra quelli che RadioLab sa leggere: restano visibili le strutture generiche.") }
+            now?.let { raw -> BeaconDecoder.decode(raw)?.let { b -> Panel(b.format.label) { BeaconSummary(b) } } ?: Note(tr("Formato non riconosciuto fra quelli che RadioLab sa leggere: restano visibili le strutture generiche.", "Format not recognised among those RadioLab can read: the generic structures are still shown.")) }
         },
     )
 }

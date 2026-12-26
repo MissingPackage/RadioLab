@@ -17,6 +17,7 @@ import app.radiolab.core.dsp.Window
 import app.radiolab.core.gatt.ValueCodec
 import app.radiolab.core.subghz.PulseChannel
 import app.radiolab.core.subghz.SyntheticProtocol
+import app.radiolab.core.tr
 import app.radiolab.ui.ble.ByteBase
 import app.radiolab.ui.ble.PacketComparison
 import app.radiolab.ui.ble.PacketInspector
@@ -79,9 +80,9 @@ internal fun NoiseVisual() {
     var dbm by remember { mutableStateOf(-60.0) }
     CarrierPlots(s)
     LabSlider("SNR", s.carrierSnr, -20.0..40.0, "${fixed(s.carrierSnr, 0)} dB") { s.carrierSnr = Math.rint(it) }
-    Reading("Potenza segnale / potenza rumore", compact(Db.toLinear(s.carrierSnr), 3))
-    LabSlider("Convertitore: livello ricevuto", dbm, -120.0..20.0, "${fixed(dbm, 0)} dBm") { dbm = Math.rint(it) }
-    Reading("In milliwatt", "${compact(Db.dbmToMilliwatt(dbm), 3)} mW", color = Lab.AmberText)
+    Reading(tr("Potenza segnale / potenza rumore", "Signal power / noise power"), compact(Db.toLinear(s.carrierSnr), 3))
+    LabSlider(tr("Convertitore: livello ricevuto", "Converter: received level"), dbm, -120.0..20.0, "${fixed(dbm, 0)} dBm") { dbm = Math.rint(it) }
+    Reading(tr("In milliwatt", "In milliwatts"), "${compact(Db.dbmToMilliwatt(dbm), 3)} mW", color = Lab.AmberText)
 }
 
 @Composable
@@ -103,15 +104,15 @@ internal fun SpectrumVisual() {
         val a = Signals.cosine(1.0, 100.0, 0.0, fs, length)
         val b = Signals.cosine(Math.pow(10.0, weak / 20), 100.0 + gap, 0.7, fs, length)
         val s = SpectrumAnalyzer.real(DoubleArray(length) { a[it] + b[it] }, fs, window, 8192)
-        listOf(Series("Spettro", s.frequencies, s.db, Lab.Cyan))
+        listOf(Series(tr("Spettro", "Spectrum"), s.frequencies, s.db, Lab.Cyan))
     }
-    Plot(series, Axis("Frequenza", "Hz", 60.0, 160.0), Axis("Livello", "dB", -80.0, 10.0), height = 220.dp)
-    LabSlider("Distanza fra i due toni", gap, 1.0..40.0, "${fixed(gap, 1)} Hz") { gap = it }
-    LabSlider("Livello del secondo tono", weak, -60.0..0.0, "${fixed(weak, 0)} dB") { weak = it }
-    ChipChoice(listOf(64, 128, 256, 512, 1024), length, { "$it campioni" }) { length = it }
+    Plot(series, Axis(tr("Frequenza", "Frequency"), "Hz", 60.0, 160.0), Axis(tr("Livello", "Level"), "dB", -80.0, 10.0), height = 220.dp)
+    LabSlider(tr("Distanza fra i due toni", "Distance between the two tones"), gap, 1.0..40.0, "${fixed(gap, 1)} Hz") { gap = it }
+    LabSlider(tr("Livello del secondo tono", "Level of the second tone"), weak, -60.0..0.0, "${fixed(weak, 0)} dB") { weak = it }
+    ChipChoice(listOf(64, 128, 256, 512, 1024), length, { tr("$it campioni", "$it samples") }) { length = it }
     ChipChoice(Window.values().toList(), window, { it.label }) { window = it }
-    Reading("Durata osservata T", "${length} ms")
-    Reading("Risoluzione circa 1/T", "${fixed(fs / length, 1)} Hz", color = Lab.AmberText)
+    Reading(tr("Durata osservata T", "Observed duration T"), "${length} ms")
+    Reading(tr("Risoluzione circa 1/T", "Resolution about 1/T"), "${fixed(fs / length, 1)} Hz", color = Lab.AmberText)
 }
 
 /** A rotating complex number: the same thing seen as I, Q and a point on the plane. */
@@ -129,21 +130,21 @@ internal fun PhasorVisual() {
             Series.sampled("Q = A·sin(…)", DoubleArray(n) { amplitude * sin(a(it)) }, 1 / 200.0, Lab.Rose),
         )
     }
-    Plot(series, Axis("Tempo", "s"), Axis("Ampiezza", min = -1.6, max = 1.6), height = 170.dp)
+    Plot(series, Axis(tr("Tempo", "Time"), "s"), Axis(tr("Ampiezza", "Amplitude"), min = -1.6, max = 1.6), height = 170.dp)
     val plane = remember(offset, phase, amplitude) {
         // Quarter-second tail ending at time zero.
         val n = 60
         val p = phase * PI / 180
         listOf(
-            Series("Percorso", DoubleArray(n) { amplitude * cos(p + 2 * PI * offset * it / n / 4) }, DoubleArray(n) { amplitude * sin(p + 2 * PI * offset * it / n / 4) }, Lab.Cyan, Draw.POINTS, pointRadius = 1.6f),
-            Series("Istante t = 0", doubleArrayOf(amplitude * cos(p)), doubleArrayOf(amplitude * sin(p)), Lab.Amber, Draw.POINTS, pointRadius = 5f),
+            Series(tr("Percorso", "Path"), DoubleArray(n) { amplitude * cos(p + 2 * PI * offset * it / n / 4) }, DoubleArray(n) { amplitude * sin(p + 2 * PI * offset * it / n / 4) }, Lab.Cyan, Draw.POINTS, pointRadius = 1.6f),
+            Series(tr("Istante t = 0", "Instant t = 0"), doubleArrayOf(amplitude * cos(p)), doubleArrayOf(amplitude * sin(p)), Lab.Amber, Draw.POINTS, pointRadius = 5f),
         )
     }
     Plot(plane, Axis("I", min = -1.6, max = 1.6), Axis("Q", min = -1.6, max = 1.6), height = 230.dp, cursors = false, equalAspect = true)
-    LabSlider("Ampiezza A", amplitude, 0.1..1.5, fixed(amplitude, 2)) { amplitude = it }
-    LabSlider("Fase φ", phase, -180.0..180.0, "${fixed(phase, 0)}°") { phase = it }
-    LabSlider("Scarto di frequenza Δf", offset, -3.0..3.0, "${fixed(offset, 1)} Hz") { offset = Math.rint(it * 10) / 10 }
-    Small("I punti ciano mostrano dove va il numero nel quarto di secondo successivo: antiorario se Δf è positivo, orario se è negativo.")
+    LabSlider(tr("Ampiezza A", "Amplitude A"), amplitude, 0.1..1.5, fixed(amplitude, 2)) { amplitude = it }
+    LabSlider(tr("Fase φ", "Phase φ"), phase, -180.0..180.0, "${fixed(phase, 0)}°") { phase = it }
+    LabSlider(tr("Scarto di frequenza Δf", "Frequency offset Δf"), offset, -3.0..3.0, "${fixed(offset, 1)} Hz") { offset = Math.rint(it * 10) / 10 }
+    Small(tr("I punti ciano mostrano dove va il numero nel quarto di secondo successivo: antiorario se Δf è positivo, orario se è negativo.", "The cyan points show where the number goes in the next quarter of a second: anticlockwise if Δf is positive, clockwise if negative."))
 }
 
 @Composable
@@ -157,7 +158,7 @@ internal fun LinkVisual(
     LinkPlot(r, view)
     Mono("TX " + r.bits.joinToString(""), color = Lab.AmberText)
     Mono("RX " + r.decodedBits.joinToString(""), color = Lab.CyanText)
-    Reading("Bit sbagliati", "${r.bitErrors} su ${r.bits.size}", color = if (r.bitErrors == 0) Lab.Good else Lab.Critical)
+    Reading(tr("Bit sbagliati", "Wrong bits"), tr("${r.bitErrors} su ${r.bits.size}", "${r.bitErrors} of ${r.bits.size}"), color = if (r.bitErrors == 0) Lab.Good else Lab.Critical)
     controls(p) { p = it }
 }
 
@@ -168,21 +169,21 @@ internal fun NoiseSlider(p: LinkParams, set: (LinkParams) -> Unit) =
 @Composable
 internal fun OokVisual() = LinkVisual("1011001110", LinkParams(esN0Db = 16.0), listOf(LinkView.TRANSMITTED, LinkView.RECEIVED, LinkView.FILTERED)) { p, set ->
     ChipChoice(listOf(Modulation.OOK, Modulation.ASK), p.modulation, { it.label }) { set(p.copy(modulation = it)) }
-    if (p.modulation == Modulation.ASK) LabSlider("Livello basso", p.askLow, 0.1..0.9, fixed(p.askLow, 2)) { set(p.copy(askLow = it)) }
+    if (p.modulation == Modulation.ASK) LabSlider(tr("Livello basso", "Low level"), p.askLow, 0.1..0.9, fixed(p.askLow, 2)) { set(p.copy(askLow = it)) }
     NoiseSlider(p, set)
 }
 
 @Composable
 internal fun FskVisual() = LinkVisual("1011001110", LinkParams(modulation = Modulation.FSK, esN0Db = 20.0, fskIndex = 2.0), listOf(LinkView.TRANSMITTED, LinkView.SPECTROGRAM, LinkView.SPECTRUM, LinkView.FILTERED)) { p, set ->
-    LabSlider("Indice h = 2Δf/Rs", p.fskIndex, 0.5..6.0, fixed(p.fskIndex, 1)) { set(p.copy(fskIndex = Math.rint(it * 2) / 2)) }
+    LabSlider(tr("Indice h = 2Δf/Rs", "Index h = 2Δf/Rs"), p.fskIndex, 0.5..6.0, fixed(p.fskIndex, 1)) { set(p.copy(fskIndex = Math.rint(it * 2) / 2)) }
     NoiseSlider(p, set)
 }
 
 @Composable
 internal fun PskVisual() = LinkVisual("110010011011010011100010", LinkParams(modulation = Modulation.QPSK, esN0Db = 16.0), listOf(LinkView.CONSTELLATION, LinkView.TRANSMITTED, LinkView.FILTERED)) { p, set ->
     ChipChoice(listOf(Modulation.BPSK, Modulation.QPSK), p.modulation, { it.label }) { set(p.copy(modulation = it)) }
-    LabSlider("Rotazione di fase", p.phaseOffsetDeg, -180.0..180.0, "${fixed(p.phaseOffsetDeg, 0)}°") { set(p.copy(phaseOffsetDeg = Math.rint(it))) }
-    LabSwitch("Correzione di fase dal preambolo", p.phaseCorrection) { set(p.copy(phaseCorrection = it)) }
+    LabSlider(tr("Rotazione di fase", "Phase rotation"), p.phaseOffsetDeg, -180.0..180.0, "${fixed(p.phaseOffsetDeg, 0)}°") { set(p.copy(phaseOffsetDeg = Math.rint(it))) }
+    LabSwitch(tr("Correzione di fase dal preambolo", "Phase correction from the preamble"), p.phaseCorrection) { set(p.copy(phaseCorrection = it)) }
     NoiseSlider(p, set)
 }
 
@@ -194,15 +195,15 @@ internal fun LineCodeVisual() = LinkVisual("1110000101", LinkParams(lineCode = L
 
 @Composable
 internal fun MatchedVisual() = LinkVisual("101100111000101101001110", LinkParams(modulation = Modulation.BPSK, esN0Db = 6.0), listOf(LinkView.FILTERED, LinkView.RECEIVED)) { p, set ->
-    LabSwitch("Filtro adattato", p.matchedFilter, detail = "Spento: si decide su un solo campione a metà simbolo") { set(p.copy(matchedFilter = it)) }
+    LabSwitch(tr("Filtro adattato", "Matched filter"), p.matchedFilter, detail = tr("Spento: si decide su un solo campione a metà simbolo", "Off: the decision uses a single sample at mid symbol")) { set(p.copy(matchedFilter = it)) }
     NoiseSlider(p, set)
-    SecondaryButton("Altro rumore") { set(p.copy(seed = p.seed + 1)) }
+    SecondaryButton(tr("Altro rumore", "Different noise")) { set(p.copy(seed = p.seed + 1)) }
 }
 
 @Composable
 internal fun SyncVisual() = LinkVisual("101100111000101101001110", LinkParams(modulation = Modulation.BPSK, esN0Db = 18.0, timingOffset = 0.3, symbolSync = false), listOf(LinkView.EYE, LinkView.SYNC, LinkView.FILTERED)) { p, set ->
-    LabSlider("Errore di tempo", p.timingOffset, -0.45..0.45, "${fixed(p.timingOffset, 2)} simboli") { set(p.copy(timingOffset = it)) }
-    LabSwitch("Sincronismo di simbolo", p.symbolSync) { set(p.copy(symbolSync = it)) }
+    LabSlider(tr("Errore di tempo", "Timing error"), p.timingOffset, -0.45..0.45, tr("${fixed(p.timingOffset, 2)} simboli", "${fixed(p.timingOffset, 2)} symbols")) { set(p.copy(timingOffset = it)) }
+    LabSwitch(tr("Sincronismo di simbolo", "Symbol timing recovery"), p.symbolSync) { set(p.copy(symbolSync = it)) }
     NoiseSlider(p, set)
 }
 
@@ -211,16 +212,16 @@ internal fun BerVisual() {
     val s = remember { SignalsState().apply { berModulations = setOf(Modulation.BPSK, Modulation.OOK, Modulation.FSK); berBits = 10_000 } }
     BerRunner(s)
     BerPlot(s, 270.dp)
-    ChipChoice(listOf(10_000, 100_000), s.berBits, { if (it == 10_000) "10⁴ bit per punto" else "10⁵ bit per punto" }) { if (!s.berRunning) s.berBits = it }
-    if (s.berRunning) SecondaryButton("Ferma") { s.berRunning = false } else PrimaryButton("Simula") { s.berRunning = true }
+    ChipChoice(listOf(10_000, 100_000), s.berBits, { if (it == 10_000) tr("10⁴ bit per punto", "10⁴ bits per point") else tr("10⁵ bit per punto", "10⁵ bits per point") }) { if (!s.berRunning) s.berBits = it }
+    if (s.berRunning) SecondaryButton(tr("Ferma", "Stopped")) { s.berRunning = false } else PrimaryButton(tr("Simula", "Simulate")) { s.berRunning = true }
 }
 
 @Composable
 internal fun DetectionVisual() {
     val s = remember { StatsState() }
     DetectionPlots(s)
-    LabSlider("Soglia", s.threshold, -2.0..3.0, fixed(s.threshold, 2)) { s.threshold = it }
-    IntSlider("Campioni mediati", s.averaged, 1..64) { s.averaged = it }
+    LabSlider(tr("Soglia", "Threshold"), s.threshold, -2.0..3.0, fixed(s.threshold, 2)) { s.threshold = it }
+    IntSlider(tr("Campioni mediati", "Averaged samples"), s.averaged, 1..64) { s.averaged = it }
 }
 
 /** The real packet captured from the Flipper, with the previous one. */
@@ -231,7 +232,7 @@ internal fun AdvertisingVisual() {
     fun packet(service: String) = Bytes.parseHex(service)!!.let { d -> byteArrayOf((d.size + 3).toByte(), 0x16, 0xD2.toByte(), 0xFC.toByte()) + d }
     val now = remember { packet("4001620CBC0E431800020C08023606") }
     val before = remember { packet("4001620CBC0E431800020208023606") }
-    LabSwitch("Confronta col pacchetto precedente", compare) { compare = it }
+    LabSwitch(tr("Confronta col pacchetto precedente", "Compare with the previous packet"), compare) { compare = it }
     if (compare) PacketComparison(before, now, base) { base = it } else PacketInspector(now, base, { base = it })
 }
 
@@ -239,28 +240,28 @@ internal fun AdvertisingVisual() {
 internal fun DistanceVisual() {
     val s = remember { StatsState() }
     DistancePlots(s)
-    LabSlider("Esponente n", s.exponent, 1.0..5.0, fixed(s.exponent, 1)) { s.exponent = Math.rint(it * 10) / 10 }
-    LabSlider("Fluttuazioni σ", s.shadowing, 0.5..12.0, "${fixed(s.shadowing, 1)} dB") { s.shadowing = it }
-    LabSwitch("Distanza in scala logaritmica", s.logAxis) { s.logAxis = it }
+    LabSlider(tr("Esponente n", "Exponent n"), s.exponent, 1.0..5.0, fixed(s.exponent, 1)) { s.exponent = Math.rint(it * 10) / 10 }
+    LabSlider(tr("Fluttuazioni σ", "Fluctuations σ"), s.shadowing, 0.5..12.0, "${fixed(s.shadowing, 1)} dB") { s.shadowing = it }
+    LabSwitch(tr("Distanza in scala logaritmica", "Distance on a logarithmic scale"), s.logAxis) { s.logAxis = it }
 }
 
 /** From a physical value to the bytes of a characteristic, and back. */
 @Composable
 internal fun GattVisual() {
-    val options = listOf(ValueCodec.SINT16_CENTI to "Temperatura 0x2A6E", ValueCodec.UINT16_CENTI to "Umidità 0x2A6F", ValueCodec.PERCENT to "Batteria 0x2A19")
+    val options = listOf(ValueCodec.SINT16_CENTI to tr("Temperatura 0x2A6E", "Temperature 0x2A6E"), ValueCodec.UINT16_CENTI to tr("Umidità 0x2A6F", "Humidity 0x2A6F"), ValueCodec.PERCENT to tr("Batteria 0x2A19", "Battery 0x2A19"))
     var choice by remember { mutableStateOf(options[0]) }
     var value by remember { mutableStateOf(21.5) }
     var received by remember { mutableStateOf("6608") }
     val unit = if (choice.first == ValueCodec.SINT16_CENTI) "°C" else "%"
     ChipChoice(options, choice, { it.second }) { choice = it }
-    LabSlider("Valore nel sensore", value, if (unit == "°C") -20.0..45.0 else 0.0..100.0, "${fixed(value, 2)} $unit") { value = it }
+    LabSlider(tr("Valore nel sensore", "Value in the sensor"), value, if (unit == "°C") -20.0..45.0 else 0.0..100.0, "${fixed(value, 2)} $unit") { value = it }
     val bytes = choice.first.encode(value)
-    Reading("Byte letti dal central", Bytes.hex(bytes), color = Lab.AmberText)
+    Reading(tr("Byte letti dal central", "Bytes read by the central"), Bytes.hex(bytes), color = Lab.AmberText)
     Mono(Bytes.binary(bytes), color = Lab.TextDim)
-    Small("Tipo ${choice.first.label}, byte meno significativo per primo.")
+    Small(tr("Tipo ${choice.first.label}, byte meno significativo per primo.", "Type ${choice.first.label}, least significant byte first."))
     val data = Bytes.parseHex(received)
-    LabField("Prova al contrario: byte ricevuti", received, error = if (data == null) "Due cifre esadecimali per byte" else null) { received = it }
-    if (data != null) Reading("Valore decodificato", choice.first.decode(data)?.let { "${fixed(it, 2)} $unit" } ?: "numero di byte sbagliato")
+    LabField(tr("Prova al contrario: byte ricevuti", "Try it backwards: received bytes"), received, error = if (data == null) tr("Due cifre esadecimali per byte", "Two hexadecimal digits per byte") else null) { received = it }
+    if (data != null) Reading(tr("Valore decodificato", "Decoded value"), choice.first.decode(data)?.let { "${fixed(it, 2)} $unit" } ?: tr("numero di byte sbagliato", "wrong number of bytes"))
 }
 
 @Composable
@@ -284,26 +285,26 @@ internal fun MysteryVisual() {
     val secret = remember(seed) {
         val r = Random(seed * 7919)
         val p = SyntheticProtocol.values()[r.nextInt(3)]
-        p to p.fields.map { f -> if (f.name == "Riservato") 0.0 else f.fromRaw(f.toRaw(f.min + (f.max - f.min) * r.nextDouble())) }
+        p to p.fields.map { f -> if (f.name == tr("Riservato", "Reserved")) 0.0 else f.fromRaw(f.toRaw(f.min + (f.max - f.min) * r.nextDouble())) }
     }
     val (protocol, values) = secret
     val pulses = remember(secret) { PulseChannel(jitterMicros = 18.0, idleNoise = false).apply(protocol.transmit(values), Random(seed)) }
-    val target = when (protocol) { SyntheticProtocol.METEO -> 4; SyntheticProtocol.SUOLO -> 2; SyntheticProtocol.VENTO -> 1 }
+    val target = when (protocol) { SyntheticProtocol.WEATHER -> 4; SyntheticProtocol.SOIL -> 2; SyntheticProtocol.WIND -> 1 }
     val first = remember(pulses) { pulses.take(protocol.receive(pulses).firstOrNull()?.let { it.startPulse + 2 * (protocol.payloadBits + 8) + 2 } ?: 80) }
     PulsePlots(s, first)
-    Small("È mostrata la prima ripetizione. Misura le durate, riconosci il protocollo, poi scrivi il valore del campo richiesto.")
+    Small(tr("È mostrata la prima ripetizione. Misura le durate, riconosci il protocollo, poi scrivi il valore del campo richiesto.", "The first repetition is shown. Measure the durations, recognise the protocol, then write the value of the requested field."))
     WrapRow {
-        SecondaryButton(if (showProtocol) "Nascondi il protocollo" else "Aiuto 1: che protocollo è?") { showProtocol = !showProtocol }
-        SecondaryButton(if (showBits) "Nascondi i bit" else "Aiuto 2: mostra i bit") { showBits = !showBits }
+        SecondaryButton(if (showProtocol) tr("Nascondi il protocollo", "Hide the protocol") else tr("Aiuto 1: che protocollo è?", "Hint 1: which protocol is it?")) { showProtocol = !showProtocol }
+        SecondaryButton(if (showBits) tr("Nascondi i bit", "Hide the bits") else tr("Aiuto 2: mostra i bit", "Hint 2: show the bits")) { showBits = !showBits }
     }
-    if (showProtocol) { Reading("Protocollo", protocol.title); Small(protocol.documentation) }
+    if (showProtocol) { Reading(tr("Protocollo", "Protocol"), protocol.title); Small(protocol.documentation) }
     if (showBits) protocol.packetBits(values).joinToString("").chunked(8).chunked(4).forEach { Mono(it.joinToString(" ")) }
     val f = protocol.fields[target]
     val v = parseNumber(answer)
-    LabField("Quanto vale \"${f.name}\"${if (f.unit.isEmpty()) "" else " in ${f.unit}"}?", answer) { answer = it }
+    LabField(tr("Quanto vale \"${f.name}\"${if (f.unit.isEmpty()) "" else " in ${f.unit}"}?", "What is the value of \"${f.name}\"${if (f.unit.isEmpty()) "" else " in ${f.unit}"}?"), answer) { answer = it }
     if (v != null) {
-        if (abs(v - values[target]) <= f.scale * 0.51) Note("Esatto: hai ricostruito il messaggio dagli impulsi al valore fisico.", NoteKind.GOOD)
-        else Note("Non ancora. Controlla ordine dei bit, posizione del campo, scala e offset.")
+        if (abs(v - values[target]) <= f.scale * 0.51) Note(tr("Esatto: hai ricostruito il messaggio dagli impulsi al valore fisico.", "Exactly: you rebuilt the message from the pulses to the physical value."), NoteKind.GOOD)
+        else Note(tr("Non ancora. Controlla ordine dei bit, posizione del campo, scala e offset.", "Not yet. Check the bit order, the position of the field, the scale and the offset."))
     }
-    PrimaryButton("Un altro segnale") { seed++; showProtocol = false; showBits = false }
+    PrimaryButton(tr("Un altro segnale", "Another signal")) { seed++; showProtocol = false; showBits = false }
 }

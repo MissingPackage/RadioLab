@@ -60,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.radiolab.core.ble.Origin
+import app.radiolab.core.tr
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LocalMono
 import kotlin.math.max
@@ -221,11 +222,11 @@ fun LabField(label: String, value: String, modifier: Modifier = Modifier, error:
 fun SeedRow(seed: Long, onChange: (Long) -> Unit) {
     var text by remember(seed) { mutableStateOf(seed.toString()) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LabField("Seme casuale", text, Modifier.weight(1f), error = if (text.toLongOrNull() == null) "Serve un numero intero" else null, keyboard = KeyboardType.Number) {
+        LabField(tr("Seme casuale", "Random seed"), text, Modifier.weight(1f), error = if (text.toLongOrNull() == null) tr("Serve un numero intero", "A whole number is needed") else null, keyboard = KeyboardType.Number) {
             text = it
             it.toLongOrNull()?.let(onChange)
         }
-        SecondaryButton("Nuovo") { onChange(seed + 1) }
+        SecondaryButton(tr("Nuovo", "New")) { onChange(seed + 1) }
     }
 }
 
@@ -266,8 +267,8 @@ enum class NoteKind { INFO, WARNING, ERROR, GOOD }
 fun Note(text: String, kind: NoteKind = NoteKind.INFO, modifier: Modifier = Modifier) {
     val (c, title) = when (kind) {
         NoteKind.INFO -> Lab.CyanText to null
-        NoteKind.WARNING -> Lab.Warning to "Attenzione"
-        NoteKind.ERROR -> Lab.Critical to "Errore"
+        NoteKind.WARNING -> Lab.Warning to tr("Attenzione", "Warning")
+        NoteKind.ERROR -> Lab.Critical to tr("Errore", "Error")
         NoteKind.GOOD -> Lab.Good to null
     }
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(c.copy(alpha = 0.09f)).padding(12.dp)) {
@@ -292,7 +293,7 @@ fun Mono(text: String, modifier: Modifier = Modifier, color: Color = Lab.Text) =
 fun Expandable(title: String, initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     var open by remember { mutableStateOf(initiallyOpen) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lab.Panel)) {
-        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Chiudi" else "Apri") { open = !open }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) tr("Chiudi", "Close") else tr("Apri", "Open")) { open = !open }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(if (open) "−" else "+", style = MaterialTheme.typography.titleMedium.copy(fontFamily = LocalMono.current), color = Lab.AmberText)
         }

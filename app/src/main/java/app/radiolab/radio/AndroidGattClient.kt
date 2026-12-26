@@ -15,6 +15,7 @@ import android.os.Looper
 import app.radiolab.core.ble.Bytes
 import app.radiolab.core.ble.KnownUuids
 import app.radiolab.core.gatt.VirtualDevices
+import app.radiolab.core.tr
 import app.radiolab.ui.ConnectionPhase
 import app.radiolab.ui.GattCharacteristic
 import app.radiolab.ui.GattClientService
@@ -54,8 +55,8 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
     private val queue = ArrayDeque<Operation>()
     private var current: Operation? = null
     private val timeout = Runnable {
-        events.add(LogKind.ERROR, "${current?.name ?: "Connessione"}: nessuna risposta")
-        if (phase == ConnectionPhase.CONNECTED) next() else fail("Il dispositivo non risponde. Potrebbe essere lontano o già collegato ad altri.")
+        events.add(LogKind.ERROR, tr("${current?.name ?: "Connessione"}: nessuna risposta", "${current?.name ?: "Connection"}: no answer"))
+        if (phase == ConnectionPhase.CONNECTED) next() else fail(tr("Il dispositivo non risponde. Potrebbe essere lontano o già collegato ad altri.", "The device does not answer. It may be too far away or already connected to something else."))
     }
 
     private fun name(c: BluetoothGattCharacteristic): String {
@@ -101,7 +102,7 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
                 handler.postDelayed(timeout, TIMEOUT)
                 return
             }
-            events.add(LogKind.ERROR, "${op.name}: Android ha rifiutato l'operazione")
+            events.add(LogKind.ERROR, tr("${op.name}: Android ha rifiutato l'operazione", "${op.name}: Android refused the operation"))
         }
     }
 
@@ -132,15 +133,15 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
         this.address = address
         error = null
         events.clear()
-        events.add(LogKind.OUT, "Richiesta di connessione")
+        events.add(LogKind.OUT, tr("Richiesta di connessione", "Connection request"))
         phase = ConnectionPhase.CONNECTING
         publish()
         try {
-            val device = radio.adapter?.getRemoteDevice(address) ?: return fail("Bluetooth non disponibile.")
+            val device = radio.adapter?.getRemoteDevice(address) ?: return fail(tr("Bluetooth non disponibile.", "Bluetooth is not available."))
             gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             handler.postDelayed(timeout, 20_000)
         } catch (_: SecurityException) {
-            fail("Manca il permesso di connettersi ai dispositivi vicini.")
+            fail(tr("Manca il permesso di connettersi ai dispositivi vicini.", "Permission to connect to nearby devices is missing."))
         }
     }
 
@@ -157,14 +158,14 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
 
     override fun read(id: Int) {
         val c = list.getOrNull(id) ?: return
-        enqueue("Lettura ${name(c)}") { it.readCharacteristic(c) }
+        enqueue(tr("Lettura ${name(c)}", "Read ${name(c)}")) { it.readCharacteristic(c) }
     }
 
     override fun write(id: Int, data: ByteArray) {
         val c = list.getOrNull(id) ?: return
         val type = if (c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        enqueue("Scrittura ${name(c)}") { g ->
-            events.add(LogKind.OUT, "Scrivo ${name(c)}: ${Bytes.hex(data)}")
+        enqueue(tr("Scrittura ${name(c)}", "Write ${name(c)}")) { g ->
+            events.add(LogKind.OUT, tr("Scrivo ${name(c)}: ${Bytes.hex(data)}", "Writing ${name(c)}: ${Bytes.hex(data)}"))
             if (Build.VERSION.SDK_INT >= 33) g.writeCharacteristic(c, data, type) == BluetoothStatusCodes.SUCCESS
             else @Suppress("DEPRECATION") { c.writeType = type; c.value = data; g.writeCharacteristic(c) }
         }
@@ -175,14 +176,14 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
     override fun setNotify(id: Int, enabled: Boolean) {
         val c = list.getOrNull(id) ?: return
         val d = c.getDescriptor(CCCD)
-        if (d == null) { events.add(LogKind.ERROR, "${name(c)}: manca il descrittore 0x2902"); return }
+        if (d == null) { events.add(LogKind.ERROR, tr("${name(c)}: manca il descrittore 0x2902", "${name(c)}: descriptor 0x2902 is missing")); return }
         val value = when {
             !enabled -> BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
             c.properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY != 0 -> BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             else -> BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
         }
-        enqueue("Iscrizione ${name(c)}") { g ->
-            events.add(LogKind.OUT, "${name(c)}: scrivo ${Bytes.hex(value)} su 0x2902")
+        enqueue(tr("Iscrizione ${name(c)}", "Subscribe ${name(c)}")) { g ->
+            events.add(LogKind.OUT, tr("${name(c)}: scrivo ${Bytes.hex(value)} su 0x2902", "${name(c)}: writing ${Bytes.hex(value)} to 0x2902"))
             requested = id to enabled
             g.setCharacteristicNotification(c, enabled) &&
                 if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(d, value) == BluetoothStatusCodes.SUCCESS
@@ -203,35 +204,35 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
 
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) = main(g) {
             if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                events.add(LogKind.INFO, "Collegato")
+                events.add(LogKind.INFO, tr("Collegato", "Connected"))
                 phase = ConnectionPhase.DISCOVERING
                 publish()
                 handler.removeCallbacks(timeout)
                 enqueue("MTU") { it.requestMtu(247) }
-                enqueue("Ricerca dei servizi") { it.discoverServices() }
+                enqueue(tr("Ricerca dei servizi", "Service discovery")) { it.discoverServices() }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 val wanted = phase == ConnectionPhase.DISCONNECTING
-                events.add(if (wanted) LogKind.INFO else LogKind.ERROR, "Scollegato" + if (status != 0) " (codice $status)" else "")
+                events.add(if (wanted) LogKind.INFO else LogKind.ERROR, tr("Scollegato", "Disconnected") + if (status != 0) tr(" (codice $status)", " (code $status)") else "")
                 if (!wanted) error = when (status) {
-                    8 -> "Connessione persa: il dispositivo è troppo lontano o si è spento."
-                    19 -> "Il dispositivo ha chiuso la connessione."
-                    133 -> "Connessione non riuscita (codice 133). Avvicinati e riprova; se insiste, spegni e riaccendi il Bluetooth."
-                    else -> "Connessione interrotta (codice $status)."
+                    8 -> tr("Connessione persa: il dispositivo è troppo lontano o si è spento.", "Connection lost: the device is too far away or was switched off.")
+                    19 -> tr("Il dispositivo ha chiuso la connessione.", "The device closed the connection.")
+                    133 -> tr("Connessione non riuscita (codice 133). Avvicinati e riprova; se insiste, spegni e riaccendi il Bluetooth.", "Connection failed (code 133). Move closer and try again; if it persists, turn Bluetooth off and on.")
+                    else -> tr("Connessione interrotta (codice $status).", "Connection interrupted (code $status).")
                 }
                 close()
             }
         }
 
         override fun onMtuChanged(g: BluetoothGatt, value: Int, status: Int) = main(g) {
-            if (status == BluetoothGatt.GATT_SUCCESS) { mtu = value; events.add(LogKind.INFO, "MTU $value byte") }
+            if (status == BluetoothGatt.GATT_SUCCESS) { mtu = value; events.add(LogKind.INFO, tr("MTU $value byte", "MTU $value bytes")) }
             publish(); next()
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) = main(g) {
-            if (status != BluetoothGatt.GATT_SUCCESS) { fail("Il dispositivo non ha elencato i suoi servizi (codice $status)."); return@main }
+            if (status != BluetoothGatt.GATT_SUCCESS) { fail(tr("Il dispositivo non ha elencato i suoi servizi (codice $status).", "The device did not list its services (code $status).")); return@main }
             list = g.services.flatMap { it.characteristics }
             phase = ConnectionPhase.CONNECTED
-            events.add(LogKind.INFO, "${g.services.size} servizi, ${list.size} caratteristiche")
+            events.add(LogKind.INFO, tr("${g.services.size} servizi, ${list.size} caratteristiche", "${g.services.size} services, ${list.size} characteristics"))
             publish(); next()
             handler.postDelayed(poll, 500)
         }
@@ -242,7 +243,7 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
         }
 
         private fun read(g: BluetoothGatt, c: BluetoothGattCharacteristic, data: ByteArray, status: Int) = main(g) {
-            if (status == BluetoothGatt.GATT_SUCCESS) value(c, data, "Letto") else events.add(LogKind.ERROR, "Lettura ${name(c)}: ${reason(status)}")
+            if (status == BluetoothGatt.GATT_SUCCESS) value(c, data, tr("Letto", "Read")) else events.add(LogKind.ERROR, tr("Lettura ${name(c)}: ${reason(status)}", "Read ${name(c)}: ${reason(status)}"))
             next()
         }
 
@@ -254,11 +255,11 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
 
         @Deprecated("Fino ad Android 12L")
         @Suppress("DEPRECATION")
-        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) { if (Build.VERSION.SDK_INT < 33) { val v = c.value ?: ByteArray(0); main(g) { value(c, v, "Notifica") } } }
-        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) = main(g) { value(c, value, "Notifica") }
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) { if (Build.VERSION.SDK_INT < 33) { val v = c.value ?: ByteArray(0); main(g) { value(c, v, tr("Notifica", "Notification")) } } }
+        override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) = main(g) { value(c, value, tr("Notifica", "Notification")) }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) = main(g) {
-            events.add(if (status == 0) LogKind.INFO else LogKind.ERROR, "Scrittura ${name(c)}: ${if (status == 0) "accettata" else reason(status)}")
+            events.add(if (status == 0) LogKind.INFO else LogKind.ERROR, tr("Scrittura ${name(c)}: ${if (status == 0) "accettata" else reason(status)}", "Write ${name(c)}: ${if (status == 0) "accepted" else reason(status)}"))
             next()
         }
 
@@ -267,17 +268,17 @@ class AndroidGattClient(private val context: Context, private val radio: Radio) 
             val id = list.indexOf(c)
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 requested?.takeIf { it.first == id }?.let { if (it.second) notifying += id else notifying -= id }
-                events.add(LogKind.INFO, "${name(c)}: notifiche ${if (id in notifying) "attive" else "spente"}")
-            } else events.add(LogKind.ERROR, "Iscrizione ${name(c)}: ${reason(status)}")
+                events.add(LogKind.INFO, tr("${name(c)}: notifiche ${if (id in notifying) "attive" else "spente"}", "${name(c)}: notifications ${if (id in notifying) "on" else "off"}"))
+            } else events.add(LogKind.ERROR, tr("Iscrizione ${name(c)}: ${reason(status)}", "Subscribe ${name(c)}: ${reason(status)}"))
             publish(); next()
         }
     }
 
     private fun reason(status: Int) = when (status) {
-        BluetoothGatt.GATT_READ_NOT_PERMITTED -> "lettura non permessa"
-        BluetoothGatt.GATT_WRITE_NOT_PERMITTED -> "scrittura non permessa"
-        BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION, BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION -> "serve prima abbinare il dispositivo"
-        BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH -> "numero di byte sbagliato"
-        else -> "errore $status"
+        BluetoothGatt.GATT_READ_NOT_PERMITTED -> tr("lettura non permessa", "reading not permitted")
+        BluetoothGatt.GATT_WRITE_NOT_PERMITTED -> tr("scrittura non permessa", "writing not permitted")
+        BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION, BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION -> tr("serve prima abbinare il dispositivo", "the device must be paired first")
+        BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH -> tr("numero di byte sbagliato", "wrong number of bytes")
+        else -> tr("errore $status", "error $status")
     }
 }

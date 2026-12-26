@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.radiolab.core.tr
 import app.radiolab.ui.AppState
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.components.Body
@@ -63,13 +64,13 @@ private fun LessonList(state: AppState) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Panel {
                 val count = Lessons.all.count { it.id in done }
-                Body("Dalla portante a un protocollo sconosciuto da decodificare. Ogni lezione ha teoria, formule, un grafico da manovrare, un esperimento ed esercizi con soluzione.")
+                Body(tr("Dalla portante a un protocollo sconosciuto da decodificare. Ogni lezione ha teoria, formule, un grafico da manovrare, un esperimento ed esercizi con soluzione.", "From the carrier to an unknown protocol to decode. Every lesson has theory, formulas, a chart to play with, an experiment and exercises with solutions."))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     ProgressBar(count / Lessons.all.size.toFloat(), Modifier.weight(1f))
-                    Small("$count di ${Lessons.all.size}")
+                    Small(tr("$count di ${Lessons.all.size}", "$count of ${Lessons.all.size}"))
                 }
                 val next = Lessons.all.firstOrNull { it.id !in done }
-                if (next != null) PrimaryButton(if (count == 0) "Comincia" else "Continua: ${next.title}") { state.course.open = next.id }
+                if (next != null) PrimaryButton(if (count == 0) tr("Comincia", "Start") else tr("Continua: ${next.title}", "Continue: ${next.title}")) { state.course.open = next.id }
             }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val (left, right) = Lessons.chapters.withIndex().partition { it.index % 2 == 0 }
@@ -90,7 +91,7 @@ private fun ChapterPanel(c: Chapter, done: Set<String>, state: AppState) = Panel
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(Modifier.size(30.dp).border(1.5.dp, if (finished) Lab.Good else Lab.Line, CircleShape), Alignment.Center) {
-                if (finished) Icon(LabIcons.Check, "Completata", Modifier.size(18.dp), tint = Lab.Good)
+                if (finished) Icon(LabIcons.Check, tr("Completata", "Completed"), Modifier.size(18.dp), tint = Lab.Good)
                 else Text("${Lessons.all.indexOf(l) + 1}", style = MaterialTheme.typography.labelMedium.copy(fontFamily = LocalMono.current), color = Lab.TextDim)
             }
             Column(Modifier.weight(1f)) {
@@ -128,12 +129,12 @@ private fun Section(number: Int, title: String, content: @Composable () -> Unit)
 }
 
 @Composable
-private fun Head(l: Lesson) = Small("Lezione ${Lessons.all.indexOf(l) + 1} di ${Lessons.all.size}, circa ${l.minutes} minuti. ${l.needs.label}.")
+private fun Head(l: Lesson) = Small(tr("Lezione ${Lessons.all.indexOf(l) + 1} di ${Lessons.all.size}, circa ${l.minutes} minuti. ${l.needs.label}.", "Lesson ${Lessons.all.indexOf(l) + 1} of ${Lessons.all.size}, about ${l.minutes} minutes. ${l.needs.label}."))
 
 @Composable
 private fun Theory(l: Lesson) {
-    Section(1, "L'idea") { for (p in l.intuition) Body(p) }
-    Section(2, "Le formule") {
+    Section(1, tr("L'idea", "The idea")) { for (p in l.intuition) Body(p) }
+    Section(2, tr("Le formule", "The formulas")) {
         for (f in l.formulas) Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(f.text, style = MaterialTheme.typography.bodyLarge.copy(fontFamily = LocalMono.current), color = Lab.AmberText)
             Small(f.meaning)
@@ -142,7 +143,7 @@ private fun Theory(l: Lesson) {
 }
 
 @Composable
-private fun Visual(l: Lesson) = Section(3, "Da manovrare") {
+private fun Visual(l: Lesson) = Section(3, tr("Da manovrare", "Hands on")) {
     Small(l.visualHint)
     l.visual()
 }
@@ -159,15 +160,15 @@ private fun Numbered(items: List<String>) {
 
 @Composable
 private fun Practice(state: AppState, l: Lesson) {
-    Section(4, "L'esperimento") {
+    Section(4, tr("L'esperimento", "The experiment")) {
         Numbered(l.experiment)
         SecondaryButton(l.labName) { l.openLab(state) }
     }
-    Section(5, "Cosa dovresti osservare") { Numbered(l.observations) }
+    Section(5, tr("Cosa dovresti osservare", "What you should observe")) { Numbered(l.observations) }
 }
 
 @Composable
-private fun Exercises(state: AppState, l: Lesson) = Section(6, "Esercizi e soluzioni") {
+private fun Exercises(state: AppState, l: Lesson) = Section(6, tr("Esercizi e soluzioni", "Exercises and solutions")) {
     l.exercises.forEachIndexed { i, e ->
         val id = "${l.id}/$i"
         var shown by remember { mutableStateOf(false) }
@@ -175,14 +176,14 @@ private fun Exercises(state: AppState, l: Lesson) = Section(6, "Esercizi e soluz
             Body("${'a' + i}) ${e.question}")
             if (e.answer != null) {
                 val text = state.course.answers[id].orEmpty()
-                LabField(if (e.unit.isEmpty()) "La tua risposta" else "La tua risposta, in ${e.unit}", text) { state.course.answers[id] = it }
+                LabField(if (e.unit.isEmpty()) tr("La tua risposta", "Your answer") else tr("La tua risposta, in ${e.unit}", "Your answer, in ${e.unit}"), text) { state.course.answers[id] = it }
                 if (text.isNotBlank()) when {
-                    parseNumber(text) == null -> Small("Scrivi un numero, per esempio 3,5 oppure 2e-4.")
-                    e.accepts(text) -> Note("Giusto.", NoteKind.GOOD)
-                    else -> Small("Non torna ancora.")
+                    parseNumber(text) == null -> Small(tr("Scrivi un numero, per esempio 3,5 oppure 2e-4.", "Write a number, for example 3.5 or 2e-4."))
+                    e.accepts(text) -> Note(tr("Giusto.", "Correct."), NoteKind.GOOD)
+                    else -> Small(tr("Non torna ancora.", "Not right yet."))
                 }
             }
-            WrapRow { SecondaryButton(if (shown) "Nascondi la soluzione" else "Mostra la soluzione") { shown = !shown } }
+            WrapRow { SecondaryButton(if (shown) tr("Nascondi la soluzione", "Hide the solution") else tr("Mostra la soluzione", "Show the solution")) { shown = !shown } }
             // Seventh part: the explanation, visible only on request.
             if (shown) Note(e.solution)
         }
@@ -195,11 +196,11 @@ private fun Finish(state: AppState, l: Lesson) {
     val done by experiments.completedLessons.collectAsState()
     val next = Lessons.all.getOrNull(Lessons.all.indexOf(l) + 1)
     WrapRow {
-        if (l.id in done) SecondaryButton("Segna da rifare") { experiments.setLessonCompleted(l.id, false) }
-        else PrimaryButton(if (next == null) "Ho finito il corso" else "Fatta, vai alla prossima") {
+        if (l.id in done) SecondaryButton(tr("Segna da rifare", "Mark as to be redone")) { experiments.setLessonCompleted(l.id, false) }
+        else PrimaryButton(if (next == null) tr("Ho finito il corso", "I have finished the course") else tr("Fatta, vai alla prossima", "Done, go to the next one")) {
             experiments.setLessonCompleted(l.id, true)
             state.course.open = next?.id
         }
-        if (l.id in done && next != null) PrimaryButton("Prossima: ${next.title}") { state.course.open = next.id }
+        if (l.id in done && next != null) PrimaryButton(tr("Prossima: ${next.title}", "Next: ${next.title}")) { state.course.open = next.id }
     }
 }

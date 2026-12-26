@@ -1,10 +1,15 @@
 package app.radiolab.core.dsp
 
+import app.radiolab.core.Tr
+
 /** Line code: turns each bit into one or more on/off "chips" before modulation. */
-enum class LineCode(val label: String, val chipsPerBit: Int, val description: String) {
-    NRZ("NRZ", 1, "Ogni bit resta sul suo livello per tutta la durata. Semplice, ma lunghe serie uguali non hanno transizioni."),
-    MANCHESTER("Manchester", 2, "Convenzione IEEE 802.3: 0 = alto→basso, 1 = basso→alto. Una transizione garantita a metà di ogni bit."),
-    PWM("Larghezza d'impulso", 3, "0 = impulso corto (1 chip su 3), 1 = impulso lungo (2 chip su 3). Ogni bit comincia con un fronte di salita.");
+enum class LineCode(label: Tr, val chipsPerBit: Int, description: Tr) {
+    NRZ(Tr("NRZ"), 1, Tr("Ogni bit resta sul suo livello per tutta la durata. Semplice, ma lunghe serie uguali non hanno transizioni.", "Every bit stays at its level for the whole duration. Simple, but long equal runs have no transitions.")),
+    MANCHESTER(Tr("Manchester"), 2, Tr("Convenzione IEEE 802.3: 0 = alto→basso, 1 = basso→alto. Una transizione garantita a metà di ogni bit.", "IEEE 802.3 convention: 0 = high→low, 1 = low→high. A guaranteed transition in the middle of every bit.")),
+    PWM(Tr("Larghezza d'impulso", "Pulse width"), 3, Tr("0 = impulso corto (1 chip su 3), 1 = impulso lungo (2 chip su 3). Ogni bit comincia con un fronte di salita.", "0 = short pulse (1 chip in 3), 1 = long pulse (2 chips in 3). Every bit starts with a rising edge."));
+
+    val label: String by label
+    val description: String by description
 
     fun encode(bits: IntArray): IntArray {
         val out = IntArray(bits.size * chipsPerBit)

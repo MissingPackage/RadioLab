@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import app.radiolab.core.Export
 import app.radiolab.core.dsp.Ber
 import app.radiolab.core.dsp.Modulation
+import app.radiolab.core.tr
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.components.ChipChoice
 import app.radiolab.ui.components.LabChip
@@ -50,13 +51,13 @@ fun BerPlot(s: SignalsState, height: Dp = 280.dp) {
             val x = DoubleArray(141) { it * 0.1 }
             val mine = points.filter { it.first == m }.map { it.second }
             listOfNotNull(
-                Series("${m.label}, teoria", x, DoubleArray(x.size) { Ber.theory(m, x[it]) }, color(m), dashed = m == Modulation.QPSK),
+                Series(tr("${m.label}, teoria", "${m.label}, theory"), x, DoubleArray(x.size) { Ber.theory(m, x[it]) }, color(m), dashed = m == Modulation.QPSK),
                 if (mine.isEmpty()) null else Series("", mine.map { it.ebN0Db }.toDoubleArray(), mine.map { it.interval.low.coerceAtLeast(1e-7) }.toDoubleArray(), color(m), Draw.BAND, mine.map { it.interval.high }.toDoubleArray(), inLegend = false),
-                if (mine.isEmpty()) null else Series("${m.label}, simulata", mine.map { it.ebN0Db }.toDoubleArray(), mine.map { it.ber }.toDoubleArray(), color(m), Draw.POINTS),
+                if (mine.isEmpty()) null else Series(tr("${m.label}, simulata", "${m.label}, simulated"), mine.map { it.ebN0Db }.toDoubleArray(), mine.map { it.ber }.toDoubleArray(), color(m), Draw.POINTS),
             )
         }
     }
-    Plot(series, Axis("Eb/N0", "dB", 0.0, 14.0), Axis("Probabilità d'errore sul bit", min = 1e-6, max = 1.0, log = true), height = height)
+    Plot(series, Axis("Eb/N0", "dB", 0.0, 14.0), Axis(tr("Probabilità d'errore sul bit", "Bit error probability"), min = 1e-6, max = 1.0, log = true), height = height)
 }
 
 /** Runs the simulation while `berRunning` is true; it stops when the screen is left. */
@@ -94,22 +95,22 @@ internal fun BerTool(s: SignalsState) {
     LabPane(
         plots = { wide -> BerPlot(s, if (wide) 420.dp else 270.dp) },
         controls = {
-            Panel("Simulazione Monte Carlo") {
+            Panel(tr("Simulazione Monte Carlo", "Monte Carlo simulation")) {
                 WrapRow(horizontal = 6.dp, vertical = 6.dp) {
                     for (m in Modulation.values()) LabChip(m.label, m in s.berModulations, enabled = !s.berRunning) {
                         val next = if (m in s.berModulations) s.berModulations - m else s.berModulations + m
                         if (next.isNotEmpty()) s.berModulations = next
                     }
                 }
-                Small("Bit per punto")
+                Small(tr("Bit per punto", "Bits per point"))
                 ChipChoice(listOf(10_000, 100_000, 1_000_000), s.berBits, { "10" + app.radiolab.ui.plot.superscript(it.toString().length - 1) }) { if (!s.berRunning) s.berBits = it }
-                Small("Livello di confidenza della banda")
+                Small(tr("Livello di confidenza della banda", "Confidence level of the band"))
                 ChipChoice(listOf(0.90, 0.95, 0.99), s.berConfidence, { "${(it * 100).toInt()} %" }) { if (!s.berRunning) s.berConfidence = it }
                 SeedRow(s.berSeed) { if (!s.berRunning) s.berSeed = it }
-                if (s.berRunning) SecondaryButton("Ferma") { s.berRunning = false } else PrimaryButton("Avvia") { s.berRunning = true }
+                if (s.berRunning) SecondaryButton(tr("Ferma", "Stopped")) { s.berRunning = false } else PrimaryButton(tr("Avvia", "Start")) { s.berRunning = true }
             }
-            if (s.berResults.isNotEmpty()) Panel("Punti simulati") {
-                Mono("mod.   dB  errori      BER   teoria", color = Lab.TextDim)
+            if (s.berResults.isNotEmpty()) Panel(tr("Punti simulati", "Simulated points")) {
+                Mono(tr("mod.   dB  errori      BER   teoria", "mod.   dB  errors      BER  theory"), color = Lab.TextDim)
                 for ((m, p) in s.berResults) Mono(
                     m.label.padEnd(5) + "%4d".format(p.ebN0Db.toInt()) + p.errors.toString().padStart(8) + compact(p.ber, 2).padStart(9) + compact(p.theory, 2).padStart(9),
                 )
@@ -120,16 +121,16 @@ internal fun BerTool(s: SignalsState) {
                             s.berResults.map { (m, p) -> listOf(m.label, p.ebN0Db, p.bits, p.errors, p.ber, p.interval.low, p.interval.high, p.theory) },
                         )
                     }
-                    SecondaryButton("Salva in archivio") {
+                    SecondaryButton(tr("Salva in archivio", "Save to archive")) {
                         services.experiments.save(
-                            "BER", "BER di " + s.berModulations.joinToString { it.label }, "${s.berResults.size} punti da ${s.berBits} bit", false,
+                            "BER", tr("BER di ", "BER of ") + s.berModulations.joinToString { it.label }, tr("${s.berResults.size} punti da ${s.berBits} bit", "${s.berResults.size} points of ${s.berBits} bits"), false,
                             mapOf("bits_per_point" to s.berBits, "seed" to s.berSeed, "confidence" to s.berConfidence), csv(),
                         )
                     }
-                    SecondaryButton("Esporta CSV") { services.files.export("radiolab-ber.csv", "text/csv", csv()) }
+                    SecondaryButton(tr("Esporta CSV", "Export CSV")) { services.files.export("radiolab-ber.csv", "text/csv", csv()) }
                 }
             }
-            Note("La banda è l'intervallo di Wilson. Regola pratica: per stimare una BER servono almeno 100 errori, cioè circa 100/BER bit. OOK, ASK, BPSK e QPSK hanno qui un ricevitore coerente, la FSK uno non coerente.")
+            Note(tr("La banda è l'intervallo di Wilson. Regola pratica: per stimare una BER servono almeno 100 errori, cioè circa 100/BER bit. OOK, ASK, BPSK e QPSK hanno qui un ricevitore coerente, la FSK uno non coerente.", "The band is the Wilson interval. Rule of thumb: estimating a BER takes at least 100 errors, that is about 100/BER bits. OOK, ASK, BPSK and QPSK have a coherent receiver here, FSK a non-coherent one."))
         },
     )
 }

@@ -1,18 +1,23 @@
 package app.radiolab.core.ble
 
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
+
 /** Where a device name comes from, from the most to the least direct source. */
-enum class NameSource(val label: String) {
-    COMPLETE("nome completo annunciato"),
-    SHORTENED("nome abbreviato annunciato"),
-    CACHED("memoria di Android"),
-    ALIAS("alias scelto da te"),
-    UNKNOWN("nessun nome"),
+enum class NameSource(label: Tr) {
+    COMPLETE(Tr("nome completo annunciato", "complete name advertised")),
+    SHORTENED(Tr("nome abbreviato annunciato", "shortened name advertised")),
+    CACHED(Tr("memoria di Android", "Android's memory")),
+    ALIAS(Tr("alias scelto da te", "alias chosen by you")),
+    UNKNOWN(Tr("nessun nome", "no name"));
+
+    val label: String by label
 }
 
 data class ResolvedName(val text: String, val source: NameSource)
 
 object NameResolver {
-    const val UNKNOWN = "Dispositivo sconosciuto"
+    val UNKNOWN: String by Tr("Dispositivo sconosciuto", "Unknown device")
 
     fun resolve(complete: String?, shortened: String?, cached: String?, alias: String?): ResolvedName {
         for ((text, source) in listOf(complete to NameSource.COMPLETE, shortened to NameSource.SHORTENED, cached to NameSource.CACHED, alias to NameSource.ALIAS)) {
@@ -23,12 +28,15 @@ object NameResolver {
 }
 
 /** What the address says about itself. Random subtypes are encoded in the two most significant bits. */
-enum class AddressKind(val label: String, val explanation: String) {
-    PUBLIC("pubblico", "Assegnato dal produttore: non cambia."),
-    STATIC("casuale statico", "Scelto dal dispositivo: di solito cambia solo a un riavvio."),
-    RESOLVABLE("privato risolvibile", "Cambia ogni pochi minuti. Solo chi è abbinato può riconoscere il dispositivo."),
-    NON_RESOLVABLE("privato non risolvibile", "Cambia spesso e non permette di riconoscere il dispositivo."),
-    UNKNOWN("non indicato da Android", "Solo da Android 15 un'app può sapere se l'indirizzo è pubblico o casuale.");
+enum class AddressKind(label: Tr, explanation: Tr) {
+    PUBLIC(Tr("pubblico", "public"), Tr("Assegnato dal produttore: non cambia.", "Assigned by the manufacturer: it does not change.")),
+    STATIC(Tr("casuale statico", "random static"), Tr("Scelto dal dispositivo: di solito cambia solo a un riavvio.", "Chosen by the device: it usually changes only on a restart.")),
+    RESOLVABLE(Tr("privato risolvibile", "resolvable private"), Tr("Cambia ogni pochi minuti. Solo chi è abbinato può riconoscere il dispositivo.", "Changes every few minutes. Only a paired device can recognise it.")),
+    NON_RESOLVABLE(Tr("privato non risolvibile", "non-resolvable private"), Tr("Cambia spesso e non permette di riconoscere il dispositivo.", "Changes often and does not allow recognising the device.")),
+    UNKNOWN(Tr("non indicato da Android", "not stated by Android"), Tr("Solo da Android 15 un'app può sapere se l'indirizzo è pubblico o casuale.", "Only from Android 15 can an app know whether the address is public or random."));
+
+    val label: String by label
+    val explanation: String by explanation
 
     companion object {
         /** [random] is null when the system does not say whether the address is random. */

@@ -1,5 +1,6 @@
 package app.radiolab.core.ble
 
+import app.radiolab.core.tr
 import kotlin.math.roundToInt
 
 /** Data to transmit as a beacon, following the public specifications. */
@@ -61,7 +62,7 @@ object BeaconEncoder {
                 MAC + be((v.temperature * 10).roundToInt().toLong(), 2) + byteArrayOf(v.humidity.roundToInt().toByte(), v.batteryPercent.toByte()) +
                     be(v.batteryMillivolt.toLong(), 2) + byteArrayOf(v.counter.toByte()),
             )
-            else -> throw IllegalArgumentException("Formato non trasmissibile: ${format.label}")
+            else -> throw IllegalArgumentException(tr("Formato non trasmissibile: ${format.label}", "Format that cannot be transmitted: ${format.label}"))
         }
     }
 }

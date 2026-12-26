@@ -53,6 +53,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.radiolab.core.tr
 import app.radiolab.ui.components.LabChip
 import app.radiolab.ui.components.WrapRow
 import app.radiolab.ui.theme.Lab
@@ -155,8 +156,8 @@ fun Plot(
     val full = rememberUpdatedState(bounds)
     val areaHolder = remember { arrayOf(Rect.Zero) }
     val spoken = remember(series, x, y) {
-        "Grafico: ${y.label} in funzione di ${x.label}. Serie: " + series.filter { it.inLegend }.joinToString { it.label } +
-            ". ${x.label} da ${compact(bounds[0])} a ${compact(bounds[1])} ${x.unit}."
+        tr("Grafico: ${y.label} in funzione di ${x.label}. Serie: ", "Chart: ${y.label} as a function of ${x.label}. Series: ") + series.filter { it.inLegend }.joinToString { it.label } +
+            tr(". ${x.label} da ${compact(bounds[0])} a ${compact(bounds[1])} ${x.unit}.", ". ${x.label} from ${compact(bounds[0])} to ${compact(bounds[1])} ${x.unit}.")
     }
 
     Column(modifier) {
@@ -503,9 +504,9 @@ private fun Readout(state: PlotState, series: List<Series>, x: Axis, y: Axis, bo
             Text("Δ  ${compact(d, 4)} ${x.unit}$inverse", style = mono, color = Lab.AmberText)
         }
         WrapRow(Modifier.fillMaxWidth(), 6.dp, 4.dp) {
-            LabChip("Cursore A", !state.activeB) { state.activeB = false; if (state.cursorA == null) state.cursorA = middle(state, bounds) }
-            LabChip("Cursore B", state.activeB) { state.activeB = true; if (state.cursorB == null) state.cursorB = middle(state, bounds) }
-            LabChip("Togli", false) { state.cursorA = null; state.cursorB = null; state.activeB = false; state.reset() }
+            LabChip(tr("Cursore A", "Cursor A"), !state.activeB) { state.activeB = false; if (state.cursorA == null) state.cursorA = middle(state, bounds) }
+            LabChip(tr("Cursore B", "Cursor B"), state.activeB) { state.activeB = true; if (state.cursorB == null) state.cursorB = middle(state, bounds) }
+            LabChip(tr("Togli", "Remove"), false) { state.cursorA = null; state.cursorB = null; state.activeB = false; state.reset() }
         }
     }
 }

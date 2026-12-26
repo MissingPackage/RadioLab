@@ -29,6 +29,7 @@ import app.radiolab.core.gatt.CharacteristicSpec
 import app.radiolab.core.gatt.DeviceSpec
 import app.radiolab.core.gatt.ServiceSpec
 import app.radiolab.core.gatt.Uuids
+import app.radiolab.core.tr
 import app.radiolab.ui.AdvertiseOptions
 import app.radiolab.ui.AdvertisePower
 import app.radiolab.ui.LogKind
@@ -72,7 +73,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
 
     init {
         radio.onChange {
-            if (running && readiness() != RadioReadiness.READY) { events.add(LogKind.ERROR, "Bluetooth spento: trasmissione interrotta"); stop() }
+            if (running && readiness() != RadioReadiness.READY) { events.add(LogKind.ERROR, tr("Bluetooth spento: trasmissione interrotta", "Bluetooth is off: transmission stopped")); stop() }
             publish()
         }
     }
@@ -101,12 +102,12 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         for (c in spec.characteristics) values[c.key] = c.initialBytes()
         try {
             foreign = radio.manager?.getConnectedDevices(BluetoothProfile.GATT).orEmpty().map { it.address }.toSet()
-            server = radio.manager?.openGattServer(context, serverCallback) ?: return fail("Android non ha aperto il server GATT. Spegni e riaccendi il Bluetooth.")
+            server = radio.manager?.openGattServer(context, serverCallback) ?: return fail(tr("Android non ha aperto il server GATT. Spegni e riaccendi il Bluetooth.", "Android did not open the GATT server. Turn Bluetooth off and on."))
             running = true
-            events.add(LogKind.INFO, "Avvio di ${spec.title}")
+            events.add(LogKind.INFO, tr("Avvio di ${spec.title}", "Starting ${spec.title}"))
             pendingServices.addAll(spec.services)
             addNextService()
-        } catch (_: SecurityException) { fail("Manca il permesso Bluetooth.") }
+        } catch (_: SecurityException) { fail(tr("Manca il permesso Bluetooth.", "The Bluetooth permission is missing.")) }
         publish()
     }
 
@@ -116,7 +117,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         if (s == null) { advertiseDevice(); return }
         val service = BluetoothGattService(UUID.fromString(Uuids.normalize(s.uuid)), BluetoothGattService.SERVICE_TYPE_PRIMARY)
         for (c in s.characteristics) service.addCharacteristic(characteristic(c))
-        if (server?.addService(service) != true) fail("Android non ha accettato il servizio ${s.name}.")
+        if (server?.addService(service) != true) fail(tr("Android non ha accettato il servizio ${s.name}.", "Android did not accept the service ${s.name}."))
     }
 
     private fun characteristic(c: CharacteristicSpec): BluetoothGattCharacteristic {
@@ -156,32 +157,32 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
             override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) = here {
                 if (status == ADVERTISE_SUCCESS) {
                     advertising = set
-                    events.add(LogKind.INFO, "Annunci attivi ogni ${options.intervalMillis} ms, potenza $txPower dBm")
+                    events.add(LogKind.INFO, tr("Annunci attivi ogni ${options.intervalMillis} ms, potenza $txPower dBm", "Advertising every ${options.intervalMillis} ms, power $txPower dBm"))
                     publish()
                 } else fail(when (status) {
-                    ADVERTISE_FAILED_DATA_TOO_LARGE -> "Il contenuto supera i 31 byte. Togli il nome del telefono."
-                    ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> "Troppi annunci attivi: chiudi le altre app che usano il Bluetooth."
-                    ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> "Questo telefono non può trasmettere annunci BLE."
-                    else -> "Gli annunci non sono partiti (codice $status)."
+                    ADVERTISE_FAILED_DATA_TOO_LARGE -> tr("Il contenuto supera i 31 byte. Togli il nome del telefono.", "The content exceeds 31 bytes. Remove the phone name.")
+                    ADVERTISE_FAILED_TOO_MANY_ADVERTISERS -> tr("Troppi annunci attivi: chiudi le altre app che usano il Bluetooth.", "Too many active advertisements: close the other apps that use Bluetooth.")
+                    ADVERTISE_FAILED_FEATURE_UNSUPPORTED -> tr("Questo telefono non può trasmettere annunci BLE.", "This phone cannot transmit BLE advertisements.")
+                    else -> tr("Gli annunci non sono partiti (codice $status).", "Advertising did not start (code $status).")
                 })
             }
 
             override fun onAdvertisingEnabled(set: AdvertisingSet?, enable: Boolean, status: Int) = here {
-                events.add(LogKind.INFO, if (enable) "Annunci ripresi" else "Annunci sospesi")
+                events.add(LogKind.INFO, if (enable) tr("Annunci ripresi", "Advertising resumed") else tr("Annunci sospesi", "Advertising paused"))
             }
 
             override fun onAdvertisingDataSet(set: AdvertisingSet?, status: Int) = here {
-                if (status != ADVERTISE_SUCCESS) events.add(LogKind.ERROR, "Aggiornamento del pacchetto rifiutato (codice $status)")
+                if (status != ADVERTISE_SUCCESS) events.add(LogKind.ERROR, tr("Aggiornamento del pacchetto rifiutato (codice $status)", "Packet update refused (code $status)"))
             }
 
             private fun here(action: () -> Unit) { handler.post { if (callback === this) action() } }
         }
         callback = cb
-        val advertiser = radio.adapter?.bluetoothLeAdvertiser ?: return fail("Questo telefono non può trasmettere annunci BLE.")
+        val advertiser = radio.adapter?.bluetoothLeAdvertiser ?: return fail(tr("Questo telefono non può trasmettere annunci BLE.", "This phone cannot transmit BLE advertisements."))
         try {
             advertiser.startAdvertisingSet(parameters, data, response, null, null, cb, handler)
-        } catch (_: SecurityException) { fail("Manca il permesso di trasmettere annunci.") }
-        catch (e: IllegalArgumentException) { fail("Contenuto non valido: ${e.message}") }
+        } catch (_: SecurityException) { fail(tr("Manca il permesso di trasmettere annunci.", "Permission to transmit advertisements is missing.")) }
+        catch (e: IllegalArgumentException) { fail(tr("Contenuto non valido: ${e.message}", "Invalid content: ${e.message}")) }
     }
 
     override fun startBeacon(format: BeaconFormat, values: BeaconValues, options: AdvertiseOptions) {
@@ -189,7 +190,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         if (running && beaconRunning) {
             // Already on air: change only the content, without stopping.
             title = "Beacon ${format.label}"
-            try { advertising?.setAdvertisingData(payload.toData()) } catch (_: SecurityException) { fail("Manca il permesso di trasmettere annunci.") }
+            try { advertising?.setAdvertisingData(payload.toData()) } catch (_: SecurityException) { fail(tr("Manca il permesso di trasmettere annunci.", "Permission to transmit advertisements is missing.")) }
             events.add(LogKind.OUT, "${format.label}: ${Bytes.hex(payload.data, "")}")
             publish()
             return
@@ -237,7 +238,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         spec = null
         title = null
         pendingServices.clear(); values.clear(); local.clear(); centrals.clear(); subscriptions.clear(); outbox.clear(); sending.clear(); prepared.clear()
-        if (wasRunning) events.add(LogKind.INFO, "Trasmissione fermata")
+        if (wasRunning) events.add(LogKind.INFO, tr("Trasmissione fermata", "Transmission stopped"))
         publish()
     }
 
@@ -265,14 +266,14 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         } catch (_: SecurityException) { false }
         if (ok) {
             sending += address
-            events.add(LogKind.OUT, "Notifica ${label(key)} a ${device.tag()}: ${Bytes.hex(data)}")
-        } else events.add(LogKind.ERROR, "Notifica ${label(key)} non inviata")
+            events.add(LogKind.OUT, tr("Notifica ${label(key)} a ${device.tag()}: ${Bytes.hex(data)}", "Notification ${label(key)} to ${device.tag()}: ${Bytes.hex(data)}"))
+        } else events.add(LogKind.ERROR, tr("Notifica ${label(key)} non inviata", "Notification ${label(key)} not sent"))
     }
 
     private fun label(key: String) = spec?.characteristics?.firstOrNull { it.key == key }?.name ?: key
 
     private fun seen(d: BluetoothDevice) {
-        if (d.address !in centrals) { centrals[d.address] = d; events.add(LogKind.INFO, "Central collegato: ${d.tag()}"); publish() }
+        if (d.address !in centrals) { centrals[d.address] = d; events.add(LogKind.INFO, tr("Central collegato: ${d.tag()}", "Central connected: ${d.tag()}")); publish() }
     }
 
     private val serverCallback = object : BluetoothGattServerCallback() {
@@ -283,7 +284,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         }
 
         override fun onServiceAdded(status: Int, service: BluetoothGattService) = main {
-            if (status == BluetoothGatt.GATT_SUCCESS) addNextService() else fail("Servizio non accettato (codice $status).")
+            if (status == BluetoothGatt.GATT_SUCCESS) addNextService() else fail(tr("Servizio non accettato (codice $status).", "Service not accepted (code $status)."))
         }
 
         override fun onConnectionStateChange(d: BluetoothDevice, status: Int, newState: Int) = main {
@@ -292,12 +293,12 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 foreign = foreign - d.address
                 subscriptions.remove(d.address); outbox.remove(d.address); sending.remove(d.address); prepared.remove(d.address)
-                if (centrals.remove(d.address) != null) events.add(LogKind.INFO, "Central scollegato: ${d.tag()}")
+                if (centrals.remove(d.address) != null) events.add(LogKind.INFO, tr("Central scollegato: ${d.tag()}", "Central disconnected: ${d.tag()}"))
                 publish()
             }
         }
 
-        override fun onMtuChanged(d: BluetoothDevice, mtu: Int) = main { events.add(LogKind.INFO, "MTU con ${d.tag()}: $mtu byte") }
+        override fun onMtuChanged(d: BluetoothDevice, mtu: Int) = main { events.add(LogKind.INFO, tr("MTU con ${d.tag()}: $mtu byte", "MTU with ${d.tag()}: $mtu bytes")) }
 
         override fun onCharacteristicReadRequest(d: BluetoothDevice, id: Int, offset: Int, c: BluetoothGattCharacteristic) = main {
             seen(d)
@@ -306,7 +307,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
             if (v == null || offset > v.size) respond(d, id, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
             else {
                 respond(d, id, BluetoothGatt.GATT_SUCCESS, offset, v.copyOfRange(offset, v.size))
-                if (offset == 0) events.add(LogKind.IN, "${d.tag()} legge ${label(k)}: ${Bytes.hex(v)}")
+                if (offset == 0) events.add(LogKind.IN, tr("${d.tag()} legge ${label(k)}: ${Bytes.hex(v)}", "${d.tag()} reads ${label(k)}: ${Bytes.hex(v)}"))
             }
         }
 
@@ -334,10 +335,10 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
         private fun accept(d: BluetoothDevice, k: String, data: ByteArray): Int {
             val c = spec?.characteristics?.firstOrNull { it.key == k } ?: return BluetoothGatt.GATT_FAILURE
             if (c.codec.size > 0 && data.size != c.codec.size) {
-                events.add(LogKind.ERROR, "${d.tag()} scrive ${c.name} con ${data.size} byte invece di ${c.codec.size}: rifiutato")
+                events.add(LogKind.ERROR, tr("${d.tag()} scrive ${c.name} con ${data.size} byte invece di ${c.codec.size}: rifiutato", "${d.tag()} writes ${c.name} with ${data.size} bytes instead of ${c.codec.size}: rejected"))
                 return BluetoothGatt.GATT_INVALID_ATTRIBUTE_LENGTH
             }
-            events.add(LogKind.IN, "${d.tag()} scrive ${c.name}: ${Bytes.hex(data)}")
+            events.add(LogKind.IN, tr("${d.tag()} scrive ${c.name}: ${Bytes.hex(data)}", "${d.tag()} writes ${c.name}: ${Bytes.hex(data)}"))
             setValue(k, data)
             return BluetoothGatt.GATT_SUCCESS
         }
@@ -354,7 +355,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
             if (descriptor.uuid == CCCD && k != null && value?.size == 2) {
                 val on = value[0].toInt() and 3 != 0
                 subscriptions.getOrPut(d.address) { HashSet() }.let { if (on) it += k else it -= k }
-                events.add(LogKind.IN, "${d.tag()} ${if (on) "si iscrive a" else "annulla l'iscrizione a"} ${label(k)}")
+                events.add(LogKind.IN, tr("${d.tag()} ${if (on) "si iscrive a" else "annulla l'iscrizione a"} ${label(k)}", "${d.tag()} ${if (on) "subscribes to" else "unsubscribes from"} ${label(k)}"))
                 if (needsResponse) respond(d, id, BluetoothGatt.GATT_SUCCESS, offset, value)
                 publish()
             } else if (needsResponse) respond(d, id, BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED, offset, null)
@@ -362,7 +363,7 @@ class AndroidPeripheral(private val context: Context, private val radio: Radio) 
 
         override fun onNotificationSent(d: BluetoothDevice, status: Int) = main {
             sending -= d.address
-            if (status != BluetoothGatt.GATT_SUCCESS) events.add(LogKind.ERROR, "Notifica a ${d.tag()} non consegnata (codice $status)")
+            if (status != BluetoothGatt.GATT_SUCCESS) events.add(LogKind.ERROR, tr("Notifica a ${d.tag()} non consegnata (codice $status)", "Notification to ${d.tag()} not delivered (code $status)"))
             pump(d.address)
         }
     }

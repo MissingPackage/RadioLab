@@ -6,11 +6,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import app.radiolab.core.Tr
 import app.radiolab.ui.AppState
 
 /** What you need at hand for the practical experiment. */
-enum class Needs(val label: String) {
-    PHONE("Basta il telefono"), FLIPPER("Telefono e Flipper"), TWO_PHONES("Due dispositivi BLE")
+enum class Needs(label: Tr) {
+    PHONE(Tr("Basta il telefono", "The phone is enough")), FLIPPER(Tr("Telefono e Flipper", "Phone and Flipper")), TWO_PHONES(Tr("Due dispositivi BLE", "Two BLE devices"));
+
+    val label: String by label
 }
 
 class Formula(val text: String, val meaning: String)
@@ -52,7 +57,14 @@ class CourseState {
 }
 
 /** Reads a number with either a decimal comma or a decimal point. */
-internal fun parseNumber(text: String): Double? = text.trim().replace(" ", "").replace(',', '.').toDoubleOrNull()
+private val THOUSANDS = Regex("[-+]?[0-9]{1,3}(,[0-9]{3})+(\\.[0-9]+)?")
+
+/** Accepts both decimal separators; in English 173,568 is a whole number. */
+internal fun parseNumber(text: String): Double? {
+    val t = text.trim().replace(" ", "")
+    if (I18n.language == Language.ENGLISH && !t.startsWith("0") && THOUSANDS.matches(t)) return t.replace(",", "").toDoubleOrNull()
+    return t.replace(',', '.').toDoubleOrNull()
+}
 
 internal fun Exercise.accepts(text: String): Boolean {
     val v = parseNumber(text) ?: return false

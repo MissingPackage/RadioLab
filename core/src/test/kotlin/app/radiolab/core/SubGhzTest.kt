@@ -43,7 +43,7 @@ class SubGhzTest {
             val values = p.fields.map { it.default }
             val ideal = p.transmit(values)
             assertTrue(ideal.zipWithNext().all { (a, b) -> a.high != b.high })
-            val repeats = mapOf(SyntheticProtocol.METEO to 3, SyntheticProtocol.SUOLO to 2, SyntheticProtocol.VENTO to 4)[p]!!
+            val repeats = mapOf(SyntheticProtocol.WEATHER to 3, SyntheticProtocol.SOIL to 2, SyntheticProtocol.WIND to 4)[p]!!
             for (seed in 1L..20L) for (clock in listOf(-5.0, 0.0, 5.0)) {
                 val rx = PulseChannel(20.0, clock, 0.0, true).apply(ideal, Random(seed))
                 val got = p.receive(rx)
@@ -75,7 +75,7 @@ class SubGhzTest {
 
     @Test fun `corrupted packets pass the CRC only as often as expected`() {
         // An 8-bit check lets through about 1 corrupted packet in 256.
-        val p = SyntheticProtocol.METEO
+        val p = SyntheticProtocol.WEATHER
         val v = p.fields.map { it.default }
         val truth = p.fields.map { f -> f.toRaw(f.default) }
         var damaged = 0
@@ -100,14 +100,14 @@ class SubGhzTest {
     @Test fun `glitches, bursts, sampling`() {
         val p = listOf(Pulse(true, 400.0), Pulse(false, 30.0), Pulse(true, 370.0), Pulse(false, 800.0))
         assertEquals(listOf(800.0, 800.0), PulseAnalysis.removeGlitches(p, 50.0).map { it.micros })
-        val tx = SyntheticProtocol.METEO.transmit(SyntheticProtocol.METEO.fields.map { it.default })
+        val tx = SyntheticProtocol.WEATHER.transmit(SyntheticProtocol.WEATHER.fields.map { it.default })
         assertEquals(3, PulseAnalysis.split(tx, 5000.0).size)
         val s = PulseAnalysis.sample(listOf(Pulse(true, 100.0), Pulse(false, 200.0)), 50.0)
         assertArrayEquals(doubleArrayOf(1.0, 1.0, 0.0, 0.0, 0.0, 0.0), s, 0.0)
     }
 
     @Test fun `the report finds the time unit`() {
-        val p = SyntheticProtocol.METEO
+        val p = SyntheticProtocol.WEATHER
         val rx = PulseChannel(15.0, 0.0, 0.0, false).apply(p.transmit(p.fields.map { it.default }), Random(1))
         val r = PulseAnalysis.report(PulseAnalysis.durations(rx, PulseFilter.HIGH))!!
         assertEquals(3, r.clusters.size)

@@ -25,6 +25,7 @@ import app.radiolab.core.ble.KnownUuids
 import app.radiolab.core.ble.NameSource
 import app.radiolab.core.ble.Reception
 import app.radiolab.core.ble.ResolvedName
+import app.radiolab.core.tr
 import app.radiolab.ui.KnownDevice
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.ReceivedPacket
@@ -46,10 +47,10 @@ import app.radiolab.ui.theme.Lab
 import kotlin.math.roundToInt
 
 internal fun ago(millis: Long): String = when {
-    millis < 2000 -> "adesso"
-    millis < 60_000 -> "${millis / 1000} s fa"
-    millis < 3_600_000 -> "${millis / 60_000} min fa"
-    else -> "${millis / 3_600_000} h fa"
+    millis < 2000 -> tr("adesso", "now")
+    millis < 60_000 -> tr("${millis / 1000} s fa", "${millis / 1000} s ago")
+    millis < 3_600_000 -> tr("${millis / 60_000} min fa", "${millis / 60_000} min ago")
+    else -> tr("${millis / 3_600_000} h fa", "${millis / 3_600_000} h ago")
 }
 
 /** RSSI of the last minute before the latest packet, on the same scale for every device. */
@@ -74,43 +75,43 @@ internal fun Sparkline(history: List<ReceivedPacket>) = Canvas(Modifier.size(72.
 
 @Composable
 internal fun IdentityPanel(d: SeenDevice, title: ResolvedName, now: Long) = Panel(title.text) {
-    Reading("Origine del nome", title.source.label)
-    d.completeName?.let { Reading("Nome completo annunciato", it) }
-    d.shortName?.let { Reading("Nome abbreviato annunciato", it) }
-    d.cachedName?.let { Reading("Nome nella memoria di Android", it) }
-    Reading("Indirizzo", d.address)
+    Reading(tr("Origine del nome", "Source of the name"), title.source.label)
+    d.completeName?.let { Reading(tr("Nome completo annunciato", "Complete name advertised"), it) }
+    d.shortName?.let { Reading(tr("Nome abbreviato annunciato", "Shortened name advertised"), it) }
+    d.cachedName?.let { Reading(tr("Nome nella memoria di Android", "Name in Android's memory"), it) }
+    Reading(tr("Indirizzo", "Address"), d.address)
     val kind = AddressKind.of(d.address, d.link.randomAddress)
-    Reading("Tipo di indirizzo", kind.label)
+    Reading(tr("Tipo di indirizzo", "Address type"), kind.label)
     Small(kind.explanation)
-    Reading("RSSI", d.rssi?.let { "$it dBm" } ?: "non disponibile")
-    Reading("Primo pacchetto", clock(d.firstSeenMillis))
-    Reading("Ultimo pacchetto", clock(d.lastSeenMillis))
-    Reading("Tempo dall'ultimo", ago(now - d.lastSeenMillis))
+    Reading("RSSI", d.rssi?.let { "$it dBm" } ?: tr("non disponibile", "not available"))
+    Reading(tr("Primo pacchetto", "First packet"), clock(d.firstSeenMillis))
+    Reading(tr("Ultimo pacchetto", "Last packet"), clock(d.lastSeenMillis))
+    Reading(tr("Tempo dall'ultimo", "Time since the last"), ago(now - d.lastSeenMillis))
 }
 
-private const val MY_FLIPPER = "Il mio Flipper"
+private val MY_FLIPPER: String get() = tr("Il mio Flipper", "My Flipper")
 
 /** For a device not registered yet. */
 @Composable
 internal fun RegisterPanel(d: SeenDevice, title: ResolvedName, devices: List<SeenDevice>, known: List<KnownDevice>) {
     val registry = LocalServices.current.registry
     val alias = title.text.takeIf { title.source != NameSource.UNKNOWN && !d.fromFlipper }
-    Panel("È un tuo dispositivo?") {
-        if (d.beacon == null && FlipperFirmware.advertisedBy(d.packet)) Small("Annuncia il servizio che il firmware del Flipper usa nel Bluetooth normale (da 0x3080 a 0x3083). È un indizio, non una prova.")
+    Panel(tr("È un tuo dispositivo?", "Is this device yours?")) {
+        if (d.beacon == null && FlipperFirmware.advertisedBy(d.packet)) Small(tr("Annuncia il servizio che il firmware del Flipper usa nel Bluetooth normale (da 0x3080 a 0x3083). È un indizio, non una prova.", "It advertises the service that the Flipper firmware uses in normal Bluetooth (from 0x3080 to 0x3083). It is a hint, not a proof."))
         WrapRow {
-            PrimaryButton("È il mio Flipper") { registry.register(alias ?: MY_FLIPPER, true, d.address) }
-            SecondaryButton("È un altro mio dispositivo") { registry.register(alias ?: "Il mio dispositivo", false, d.address) }
+            PrimaryButton(tr("È il mio Flipper", "It is my Flipper")) { registry.register(alias ?: MY_FLIPPER, true, d.address) }
+            SecondaryButton(tr("È un altro mio dispositivo", "It is another device of mine")) { registry.register(alias ?: tr("Il mio dispositivo", "My device"), false, d.address) }
         }
         if (known.isNotEmpty()) {
-            Small("Oppure è un altro indirizzo di un dispositivo già registrato:")
+            Small(tr("Oppure è un altro indirizzo di un dispositivo già registrato:", "Or it is another address of a device you already registered:"))
             WrapRow { for (k in known) SecondaryButton(k.alias) { registry.link(k.id, d.address) } }
             val names = listOfNotNull(d.completeName, d.shortName, d.cachedName)
             known.firstOrNull { k -> k.alias in names || devices.any { it.address in k.addresses && it.name != null && it.name in names } }
-                ?.let { Note("Ha lo stesso nome di ${it.alias}. Il nome da solo non dimostra che sia lui: collegalo solo se lo riconosci, per esempio perché sparisce quando lo spegni.") }
+                ?.let { Note(tr("Ha lo stesso nome di ${it.alias}. Il nome da solo non dimostra che sia lui: collegalo solo se lo riconosci, per esempio perché sparisce quando lo spegni.", "It has the same name as ${it.alias}. The name alone does not prove it is the same device: link it only if you recognise it, for example because it disappears when you switch it off.")) }
         }
         val kind = AddressKind.of(d.address, d.link.randomAddress)
-        if (kind == AddressKind.RESOLVABLE || kind == AddressKind.NON_RESOLVABLE) Note("Questo indirizzo cambia ogni pochi minuti: la registrazione smetterà presto di riconoscere il dispositivo.", NoteKind.WARNING)
-        Small("La registrazione resta solo su questo telefono.")
+        if (kind == AddressKind.RESOLVABLE || kind == AddressKind.NON_RESOLVABLE) Note(tr("Questo indirizzo cambia ogni pochi minuti: la registrazione smetterà presto di riconoscere il dispositivo.", "This address changes every few minutes: the registration will soon stop recognising the device."), NoteKind.WARNING)
+        Small(tr("La registrazione resta solo su questo telefono.", "The registration stays on this phone only."))
     }
 }
 
@@ -122,79 +123,79 @@ internal fun KnownDevicePanel(k: KnownDevice, devices: List<SeenDevice>, now: Lo
     var confirm by remember(k.id) { mutableStateOf(false) }
     Panel(k.alias) {
         LabField("Alias", alias, mono = false) { alias = it.take(40) }
-        if (alias.isNotBlank() && alias.trim() != k.alias) PrimaryButton("Salva l'alias") { registry.update(k.id, alias.trim(), k.flipper) }
-        LabSwitch("È un Flipper Zero", k.flipper) { registry.update(k.id, k.alias, it) }
-        Small("Indirizzi conosciuti: ${k.addresses.size}")
+        if (alias.isNotBlank() && alias.trim() != k.alias) PrimaryButton(tr("Salva l'alias", "Save the alias")) { registry.update(k.id, alias.trim(), k.flipper) }
+        LabSwitch(tr("È un Flipper Zero", "It is a Flipper Zero"), k.flipper) { registry.update(k.id, k.alias, it) }
+        Small(tr("Indirizzi conosciuti: ${k.addresses.size}", "Known addresses: ${k.addresses.size}"))
         for (a in k.addresses) {
             val seen = devices.firstOrNull { it.address == a }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Mono(a)
-                    Small(if (seen == null) "Non ricevuto da quando è aperta l'app" else listOfNotNull(seen.name, seen.beacon?.format?.label, ago(now - seen.lastSeenMillis)).joinToString(", "))
+                    Small(if (seen == null) tr("Non ricevuto da quando è aperta l'app", "Not received since the app was opened") else listOfNotNull(seen.name, seen.beacon?.format?.label, ago(now - seen.lastSeenMillis)).joinToString(", "))
                 }
-                SecondaryButton("Scollega") { registry.unlink(a) }
+                SecondaryButton(tr("Scollega", "Unlink")) { registry.unlink(a) }
             }
         }
-        if (k.addresses.isEmpty()) Small("Apri il dispositivo nello Scanner per collegarne uno.")
+        if (k.addresses.isEmpty()) Small(tr("Apri il dispositivo nello Scanner per collegarne uno.", "Open the device in the Scanner to link one."))
         if (confirm) {
-            Body("Vengono eliminati anche i suoi esperimenti di confronto.")
+            Body(tr("Vengono eliminati anche i suoi esperimenti di confronto.", "Its comparison experiments are deleted too."))
             WrapRow {
-                SecondaryButton("Sì, dimentica") { registry.forget(k.id) }
-                SecondaryButton("Annulla") { confirm = false }
+                SecondaryButton(tr("Sì, dimentica", "Yes, forget it")) { registry.forget(k.id) }
+                SecondaryButton(tr("Annulla", "Cancel")) { confirm = false }
             }
-        } else SecondaryButton("Dimentica il dispositivo") { confirm = true }
+        } else SecondaryButton(tr("Dimentica il dispositivo", "Forget the device")) { confirm = true }
     }
 }
 
 @Composable
-internal fun ReceptionPanel(d: SeenDevice, now: Long) = Panel("Ricezione e segnale") {
+internal fun ReceptionPanel(d: SeenDevice, now: Long) = Panel(tr("Ricezione e segnale", "Reception and signal")) {
     val r = remember(d.history) { Reception.of(LongArray(d.history.size) { d.history[it].timeMillis }, d.history.map { it.rssi }) }
     if (d.history.size > 1) RssiPlot(d.history)
     r.rssi?.let { s ->
-        Reading("RSSI minimo e massimo", "${s.min.roundToInt()} e ${s.max.roundToInt()} dBm")
-        Reading("Media", "${fixed(s.mean, 1)} dBm")
-        Reading("Mediana", "${fixed(s.median, 1)} dBm")
-        if (s.n > 1) Reading("Deviazione standard", "${fixed(s.sd, 1)} dB")
+        Reading(tr("RSSI minimo e massimo", "Lowest and highest RSSI"), tr("${s.min.roundToInt()} e ${s.max.roundToInt()} dBm", "${s.min.roundToInt()} and ${s.max.roundToInt()} dBm"))
+        Reading(tr("Media", "Medium"), "${fixed(s.mean, 1)} dBm")
+        Reading(tr("Mediana", "Median"), "${fixed(s.median, 1)} dBm")
+        if (s.n > 1) Reading(tr("Deviazione standard", "Standard deviation"), "${fixed(s.sd, 1)} dB")
     }
-    if (r.missingRssi > 0) Small(if (r.missingRssi == 1) "Un pacchetto è arrivato senza RSSI ed è escluso dai conti." else "${r.missingRssi} pacchetti sono arrivati senza RSSI e sono esclusi dai conti.")
-    Reading("Pacchetti ricevuti", "${d.packetCount}")
-    r.rate?.let { Reading("Pacchetti al secondo, in media", fixed(it, 2)) }
-    Reading("Pacchetti al secondo, ultimi 10 s", fixed(remember(d.history, now) { Reception.recentRate(LongArray(d.history.size) { d.history[it].timeMillis }, now) }, 1))
+    if (r.missingRssi > 0) Small(if (r.missingRssi == 1) tr("Un pacchetto è arrivato senza RSSI ed è escluso dai conti.", "One packet arrived without RSSI and is left out of the figures.") else tr("${r.missingRssi} pacchetti sono arrivati senza RSSI e sono esclusi dai conti.", "${r.missingRssi} packets arrived without RSSI and are left out of the figures."))
+    Reading(tr("Pacchetti ricevuti", "Packets received"), "${d.packetCount}")
+    r.rate?.let { Reading(tr("Pacchetti al secondo, in media", "Packets per second, average"), fixed(it, 2)) }
+    Reading(tr("Pacchetti al secondo, ultimi 10 s", "Packets per second, last 10 s"), fixed(remember(d.history, now) { Reception.recentRate(LongArray(d.history.size) { d.history[it].timeMillis }, now) }, 1))
     val interval = r.intervalMillis
     if (interval != null) {
-        Reading("Intervallo stimato", "${interval.roundToInt()} ms")
-        r.receivedShare?.let { Reading("Annunci ricevuti", "circa ${(it * 100).roundToInt()} su 100") }
-        Small("Stimato dai tempi di arrivo. Comprende il ritardo casuale da 0 a 10 ms che lo standard aggiunge a ogni annuncio, in media 5 ms.")
-    } else Small("Intervallo di annuncio: servono almeno 9 pacchetti con un ritmo regolare.")
-    Small("Statistiche sugli ultimi ${d.history.size} pacchetti.")
+        Reading(tr("Intervallo stimato", "Estimated interval"), "${interval.roundToInt()} ms")
+        r.receivedShare?.let { Reading(tr("Annunci ricevuti", "Advertisements received"), tr("circa ${(it * 100).roundToInt()} su 100", "about ${(it * 100).roundToInt()} in 100")) }
+        Small(tr("Stimato dai tempi di arrivo. Comprende il ritardo casuale da 0 a 10 ms che lo standard aggiunge a ogni annuncio, in media 5 ms.", "Estimated from arrival times. It includes the random delay from 0 to 10 ms that the standard adds to every advertisement, 5 ms on average."))
+    } else Small(tr("Intervallo di annuncio: servono almeno 9 pacchetti con un ritmo regolare.", "Advertising interval: at least 9 packets with a regular rhythm are needed."))
+    Small(tr("Statistiche sugli ultimi ${d.history.size} pacchetti.", "Statistics over the last ${d.history.size} packets."))
 }
 
 @Composable
-internal fun MetadataPanel(d: SeenDevice) = Panel("Metadati dell'annuncio") {
+internal fun MetadataPanel(d: SeenDevice) = Panel(tr("Metadati dell'annuncio", "Advertisement metadata")) {
     val p = d.packet
-    Reading("Accetta connessioni", if (d.connectable) "sì" else "no")
-    Reading("Annuncio", when (d.link.legacy) { true -> "classico (legacy)"; false -> "esteso (Bluetooth 5)"; null -> "non indicato" })
-    Reading("PHY", listOfNotNull(d.link.primaryPhy, d.link.secondaryPhy?.let { "dati su $it" }).joinToString(", ").ifEmpty { "non indicato" })
-    if (d.link.legacy == true) Small("Gli annunci classici usano sempre LE 1M.")
-    d.link.setId?.let { Reading("Numero dell'insieme (SID)", "$it") }
-    d.link.periodicIntervalMillis?.let { Reading("Annunci periodici ogni", "${fixed(it, 1)} ms") }
-    if (d.link.truncated) Note("Android ha ricevuto solo una parte di questo pacchetto esteso.")
+    Reading(tr("Accetta connessioni", "Accepts connections"), if (d.connectable) tr("sì", "yes") else "no")
+    Reading(tr("Annuncio", "Advertisement"), when (d.link.legacy) { true -> tr("classico (legacy)", "classic (legacy)"); false -> tr("esteso (Bluetooth 5)", "extended (Bluetooth 5)"); null -> tr("non indicato", "not stated") })
+    Reading("PHY", listOfNotNull(d.link.primaryPhy, d.link.secondaryPhy?.let { tr("dati su $it", "data on $it") }).joinToString(", ").ifEmpty { tr("non indicato", "not stated") })
+    if (d.link.legacy == true) Small(tr("Gli annunci classici usano sempre LE 1M.", "Classic advertisements always use LE 1M."))
+    d.link.setId?.let { Reading(tr("Numero dell'insieme (SID)", "Set number (SID)"), "$it") }
+    d.link.periodicIntervalMillis?.let { Reading(tr("Annunci periodici ogni", "Periodic advertising every"), "${fixed(it, 1)} ms") }
+    if (d.link.truncated) Note(tr("Android ha ricevuto solo una parte di questo pacchetto esteso.", "Android received only part of this extended packet."))
     val tx = p.txPower ?: d.link.headerTxPower
-    Reading("Potenza dichiarata", tx?.let { "$it dBm" } ?: "non annunciata")
-    if (tx != null) d.rssi?.let { Reading("Attenuazione apparente", "${tx - it} dB") }
+    Reading(tr("Potenza dichiarata", "Declared power"), tx?.let { "$it dBm" } ?: tr("non annunciata", "not advertised"))
+    if (tx != null) d.rssi?.let { Reading(tr("Attenuazione apparente", "Apparent attenuation"), "${tx - it} dB") }
     val flags = p.flags
-    Reading("Flags", flags?.let { "0x%02X".format(it) } ?: "assenti")
-    if (flags != null) Small(AdTypes.flagNames(flags).joinToString().ifEmpty { "Nessun bit acceso" })
+    Reading("Flags", flags?.let { "0x%02X".format(it) } ?: tr("assenti", "absent"))
+    if (flags != null) Small(AdTypes.flagNames(flags).joinToString().ifEmpty { tr("Nessun bit acceso", "No bit set") })
 
-    Small("Servizi")
-    if (p.services.isEmpty()) Body("Nessuno")
-    for (s in p.services) Body("${KnownUuids.compact(s.uuid)}  ${serviceName(s.uuid) ?: "non standard"}, ${s.role.label}")
+    Small(tr("Servizi", "Services"))
+    if (p.services.isEmpty()) Body(tr("Nessuno", "None"))
+    for (s in p.services) Body(tr("${KnownUuids.compact(s.uuid)}  ${serviceName(s.uuid) ?: "non standard"}, ${s.role.label}", "${KnownUuids.compact(s.uuid)}  ${serviceName(s.uuid) ?: "non-standard"}, ${s.role.label}"))
 
-    Small("Dati del produttore")
-    if (p.manufacturers.isEmpty()) Body("Assenti")
+    Small(tr("Dati del produttore", "Manufacturer data"))
+    if (p.manufacturers.isEmpty()) Body(tr("Assenti", "Absent"))
     for (m in p.manufacturers) {
-        Body("0x%04X  %s".format(m.companyId, m.company ?: "codice non assegnato"))
-        Mono(Bytes.hex(m.data).ifEmpty { "senza dati" }, color = Lab.TextDim)
+        Body("0x%04X  %s".format(m.companyId, m.company ?: tr("codice non assegnato", "unassigned code")))
+        Mono(Bytes.hex(m.data).ifEmpty { tr("senza dati", "no data") }, color = Lab.TextDim)
     }
-    Note("Produttore, nome e servizi sono dichiarati da chi trasmette e chiunque può copiarli. Non dimostrano quale dispositivo sia: per quello serve un collegamento autenticato.")
+    Note(tr("Produttore, nome e servizi sono dichiarati da chi trasmette e chiunque può copiarli. Non dimostrano quale dispositivo sia: per quello serve un collegamento autenticato.", "Manufacturer, name and services are declared by the sender and anyone can copy them. They do not prove which device it is: that takes an authenticated connection."))
 }

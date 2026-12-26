@@ -1,11 +1,32 @@
 package app.radiolab.ui.course
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LessonsTest {
+    @After fun restore() { I18n.language = Language.ITALIAN }
+
+    @Test fun bothLanguagesHoldTheSameCourse() {
+        I18n.language = Language.ITALIAN
+        val italian = Lessons.all
+        I18n.language = Language.ENGLISH
+        val english = Lessons.all
+        assertEquals(italian.map { it.id }, english.map { it.id })
+        for ((a, b) in italian zip english) {
+            assertEquals(a.exercises.map { it.answer }, b.exercises.map { it.answer })
+            assertNotEquals("${a.id}: explanation", a.intuition, b.intuition)
+            for ((x, y) in a.exercises zip b.exercises) assertNotEquals("${a.id}: solution", x.solution, y.solution)
+        }
+        assertEquals(173568.0, parseNumber("173,568")!!, 0.0)
+        assertEquals(0.675, parseNumber("0,675")!!, 0.0)
+    }
+
     @Test fun everyLessonHasAllSevenParts() {
         assertEquals(Lessons.all.size, Lessons.all.map { it.id }.distinct().size)
         for (l in Lessons.all) {

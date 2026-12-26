@@ -13,6 +13,7 @@ import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconDecoder
 import app.radiolab.core.ble.DecodedBeacon
 import app.radiolab.core.ble.Rssi
+import app.radiolab.core.tr
 import app.radiolab.ui.LinkInfo
 import app.radiolab.ui.RadioReadiness
 import app.radiolab.ui.ReceivedPacket
@@ -68,10 +69,10 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         override fun onScanFailed(errorCode: Int) {
             val text = when (errorCode) {
                 SCAN_FAILED_ALREADY_STARTED -> return
-                SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> "Android non ha accettato la scansione. Spegni e riaccendi il Bluetooth."
-                SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> "Troppe scansioni ravvicinate: aspetta 30 secondi e riprova."
-                SCAN_FAILED_FEATURE_UNSUPPORTED -> "Questo tipo di scansione non è disponibile sul telefono."
-                else -> "La scansione non è partita (codice $errorCode)."
+                SCAN_FAILED_APPLICATION_REGISTRATION_FAILED -> tr("Android non ha accettato la scansione. Spegni e riaccendi il Bluetooth.", "Android did not accept the scan. Turn Bluetooth off and on.")
+                SCAN_FAILED_SCANNING_TOO_FREQUENTLY -> tr("Troppe scansioni ravvicinate: aspetta 30 secondi e riprova.", "Too many scans in a short time: wait 30 seconds and try again.")
+                SCAN_FAILED_FEATURE_UNSUPPORTED -> tr("Questo tipo di scansione non è disponibile sul telefono.", "This type of scan is not available on this phone.")
+                else -> tr("La scansione non è partita (codice $errorCode).", "The scan did not start (code $errorCode).")
             }
             state.value = ScanState(radio.readiness(true), false, text)
         }
@@ -152,7 +153,7 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         val now = SystemClock.elapsedRealtime()
         while (starts.isNotEmpty() && now - starts.first() > 30_000) starts.removeFirst()
         if (starts.size >= 4) {
-            state.value = ScanState(ready, false, "Troppe scansioni ravvicinate. Riprova fra ${(30_000 - (now - starts.first())) / 1000 + 1} secondi.")
+            state.value = ScanState(ready, false, tr("Troppe scansioni ravvicinate. Riprova fra ${(30_000 - (now - starts.first())) / 1000 + 1} secondi.", "Too many scans in a short time. Try again in ${(30_000 - (now - starts.first())) / 1000 + 1} seconds."))
             return
         }
         starts.addLast(now)
@@ -162,7 +163,7 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
             scanner.startScan(null, settings, callback)
             state.value = ScanState(ready, true)
         } catch (e: SecurityException) {
-            state.value = ScanState(radio.readiness(true), false, "Android ha negato il permesso di scansione.")
+            state.value = ScanState(radio.readiness(true), false, tr("Android ha negato il permesso di scansione.", "Android denied the scan permission."))
         }
     }
 

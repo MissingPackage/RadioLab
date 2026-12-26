@@ -5,11 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.radiolab.core.Tr
 import app.radiolab.core.stats.PathLoss
 
-enum class StatsTool(val label: String) {
-    DISTANCE("RSSI e distanza"), GAUSSIAN("Massima verosimiglianza"), DETECTION("Test e curva ROC"),
-    INTERVALS("Intervalli di confidenza"), MONTE_CARLO("Monte Carlo")
+enum class StatsTool(label: Tr) {
+    DISTANCE(Tr("RSSI e distanza", "RSSI and distance")), GAUSSIAN(Tr("Massima verosimiglianza", "Maximum likelihood")), DETECTION(Tr("Test e curva ROC", "Tests and ROC curve")),
+    INTERVALS(Tr("Intervalli di confidenza", "Confidence intervals")), MONTE_CARLO(Tr("Monte Carlo"));
+
+    val label: String by label
 }
 
 @Stable

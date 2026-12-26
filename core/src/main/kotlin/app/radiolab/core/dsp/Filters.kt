@@ -1,5 +1,6 @@
 package app.radiolab.core.dsp
 
+import app.radiolab.core.Tr
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -10,11 +11,13 @@ import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class FilterKind(val label: String) {
-    LOWPASS("Passa-basso"),
-    HIGHPASS("Passa-alto"),
-    BANDPASS("Passa-banda"),
-    MOVING_AVERAGE("Media mobile"),
+enum class FilterKind(label: Tr) {
+    LOWPASS(Tr("Passa-basso", "Low-pass")),
+    HIGHPASS(Tr("Passa-alto", "High-pass")),
+    BANDPASS(Tr("Passa-banda", "Band-pass")),
+    MOVING_AVERAGE(Tr("Media mobile", "Moving average"));
+
+    val label: String by label
 }
 
 object Filters {

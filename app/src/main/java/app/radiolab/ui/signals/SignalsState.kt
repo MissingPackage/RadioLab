@@ -5,19 +5,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.radiolab.core.Tr
 import app.radiolab.core.dsp.BerPoint
 import app.radiolab.core.dsp.FilterKind
 import app.radiolab.core.dsp.LinkParams
 import app.radiolab.core.dsp.Modulation
 import app.radiolab.core.dsp.Window
 
-enum class SignalTool(val label: String) {
-    CARRIER("Portante"), LINK("Dal bit all'onda"), SAMPLING("Campionamento"), FILTERS("Filtri"), BER("BER e SNR")
+enum class SignalTool(label: Tr) {
+    CARRIER(Tr("Portante", "Carrier")), LINK(Tr("Dal bit all'onda", "From bit to wave")), SAMPLING(Tr("Campionamento", "Sampling")), FILTERS(Tr("Filtri", "Filters")), BER(Tr("BER e SNR", "BER and SNR"));
+
+    val label: String by label
 }
 
-enum class LinkView(val label: String) {
-    CHIPS("Bit e chip"), TRANSMITTED("Onda trasmessa"), RECEIVED("Ricevuto"), FILTERED("Filtro adattato"),
-    CONSTELLATION("Costellazione"), EYE("Occhio"), SYNC("Sincronismo"), SPECTRUM("Spettro"), SPECTROGRAM("Spettrogramma")
+enum class LinkView(label: Tr) {
+    CHIPS(Tr("Bit e chip", "Bits and chips")), TRANSMITTED(Tr("Onda trasmessa", "Transmitted wave")), RECEIVED(Tr("Ricevuto", "Received")), FILTERED(Tr("Filtro adattato", "Matched filter")),
+    CONSTELLATION(Tr("Costellazione", "Constellation")), EYE(Tr("Occhio", "Eye")), SYNC(Tr("Sincronismo", "Timing")), SPECTRUM(Tr("Spettro", "Spectrum")), SPECTROGRAM(Tr("Spettrogramma", "Spectrogram"));
+
+    val label: String by label
 }
 
 /** Signal lab settings: they stay alive when moving between screens. */

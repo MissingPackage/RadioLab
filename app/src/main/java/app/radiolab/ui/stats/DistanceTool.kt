@@ -10,6 +10,7 @@ import app.radiolab.core.Export
 import app.radiolab.core.ble.Origin
 import app.radiolab.core.stats.Descriptive
 import app.radiolab.core.stats.PathLoss
+import app.radiolab.core.tr
 import app.radiolab.ui.LocalServices
 import app.radiolab.ui.RadioReadiness
 import app.radiolab.ui.components.ChipChoice
@@ -67,14 +68,14 @@ fun DistancePlots(s: StatsState, wide: Boolean = false) {
             val d = DoubleArray(120) { lo * (hi / lo).pow(it / 119.0) }
             val gx = DoubleArray(d.size) { x(d[it]) }
             val bands = d.map { f.regression.predictionInterval(log10(it)) }
-            out += Series("Previsione al 95 %", gx, bands.map { it.low }.toDoubleArray(), Lab.Amber, Draw.BAND, bands.map { it.high }.toDoubleArray())
-            out += Series("Retta stimata", gx, DoubleArray(d.size) { f.regression.predict(log10(d[it])) }, Lab.Amber)
+            out += Series(tr("Previsione al 95 %", "95% prediction"), gx, bands.map { it.low }.toDoubleArray(), Lab.Amber, Draw.BAND, bands.map { it.high }.toDoubleArray())
+            out += Series(tr("Retta stimata", "Estimated line"), gx, DoubleArray(d.size) { f.regression.predict(log10(d[it])) }, Lab.Amber)
         }
-        if (samples.isNotEmpty()) out += Series(if (s.measuredSource) "RSSI misurato" else "RSSI simulato", samples.map { x(it.distance) }.toDoubleArray(), samples.map { it.rssi }.toDoubleArray(), Lab.Cyan, Draw.POINTS)
+        if (samples.isNotEmpty()) out += Series(if (s.measuredSource) tr("RSSI misurato", "Measured RSSI") else tr("RSSI simulato", "Simulated RSSI"), samples.map { x(it.distance) }.toDoubleArray(), samples.map { it.rssi }.toDoubleArray(), Lab.Cyan, Draw.POINTS)
         out
     }
-    if (series.isEmpty()) Note("Nessuna misura ancora. Scegli un beacon, indica la distanza e raccogli i campioni.")
-    else Plot(series, if (s.logAxis) Axis("log₁₀(distanza / 1 m)") else Axis("Distanza", "m"), Axis("RSSI", "dBm"), height = if (wide) 380.dp else 250.dp)
+    if (series.isEmpty()) Note(tr("Nessuna misura ancora. Scegli un beacon, indica la distanza e raccogli i campioni.", "No measurements yet. Choose a beacon, set the distance and collect the samples."))
+    else Plot(series, if (s.logAxis) Axis(tr("log₁₀(distanza / 1 m)", "log₁₀(distance / 1 m)")) else Axis(tr("Distanza", "Distance"), "m"), Axis("RSSI", "dBm"), height = if (wide) 380.dp else 250.dp)
 }
 
 @Composable
@@ -85,33 +86,33 @@ fun DistanceTool(s: StatsState) {
 @Composable
 fun DistanceControls(s: StatsState) {
     val samples = rememberSamples(s)
-    Panel("Dati", trailing = { OriginTag(if (s.measuredSource) Origin.MEASURED else Origin.SIMULATED) }) {
-        ChipChoice(listOf(false, true), s.measuredSource, { if (it) "Misurati dal telefono" else "Simulati" }) { s.measuredSource = it; s.remaining = 0 }
-        LabSwitch("Distanza in scala logaritmica", s.logAxis) { s.logAxis = it }
+    Panel(tr("Dati", "Data"), trailing = { OriginTag(if (s.measuredSource) Origin.MEASURED else Origin.SIMULATED) }) {
+        ChipChoice(listOf(false, true), s.measuredSource, { if (it) tr("Misurati dal telefono", "Measured by the phone") else tr("Simulati", "Simulated") }) { s.measuredSource = it; s.remaining = 0 }
+        LabSwitch(tr("Distanza in scala logaritmica", "Distance on a logarithmic scale"), s.logAxis) { s.logAxis = it }
     }
-    if (s.measuredSource) MeasurePanel(s) else Panel("Modello") {
-        LabSlider("RSSI a 1 m, P₀", s.p0, -90.0..-30.0, "${fixed(s.p0, 0)} dBm") { s.p0 = Math.rint(it) }
-        LabSlider("Esponente n", s.exponent, 1.0..5.0, fixed(s.exponent, 1)) { s.exponent = Math.rint(it * 10) / 10 }
-        LabSlider("Fluttuazioni σ", s.shadowing, 0.5..12.0, "${fixed(s.shadowing, 1)} dB") { s.shadowing = it }
-        IntSlider("Campioni per distanza", s.perDistance, 1..50) { s.perDistance = it }
+    if (s.measuredSource) MeasurePanel(s) else Panel(tr("Modello", "Model")) {
+        LabSlider(tr("RSSI a 1 m, P₀", "RSSI at 1 m, P₀"), s.p0, -90.0..-30.0, "${fixed(s.p0, 0)} dBm") { s.p0 = Math.rint(it) }
+        LabSlider(tr("Esponente n", "Exponent n"), s.exponent, 1.0..5.0, fixed(s.exponent, 1)) { s.exponent = Math.rint(it * 10) / 10 }
+        LabSlider(tr("Fluttuazioni σ", "Fluctuations σ"), s.shadowing, 0.5..12.0, "${fixed(s.shadowing, 1)} dB") { s.shadowing = it }
+        IntSlider(tr("Campioni per distanza", "Samples per distance"), s.perDistance, 1..50) { s.perDistance = it }
         SeedRow(s.distanceSeed) { s.distanceSeed = it }
     }
     val f = remember(samples) { fit(samples) }
     if (f != null) {
         val ci = f.exponentInterval()
-        Panel("Regressione") {
-            Reading("P₀ stimato", "${fixed(f.p0, 1)} dBm")
-            Reading("Esponente n", fixed(f.exponent, 2), color = Lab.AmberText)
-            Reading("Intervallo al 95 % di n", "da ${fixed(ci.low, 2)} a ${fixed(ci.high, 2)}")
-            Reading("σ dei residui", "${fixed(f.sigma, 1)} dB")
+        Panel(tr("Regressione", "Regression")) {
+            Reading(tr("P₀ stimato", "Estimated P₀"), "${fixed(f.p0, 1)} dBm")
+            Reading(tr("Esponente n", "Exponent n"), fixed(f.exponent, 2), color = Lab.AmberText)
+            Reading(tr("Intervallo al 95 % di n", "95% interval of n"), tr("da ${fixed(ci.low, 2)} a ${fixed(ci.high, 2)}", "from ${fixed(ci.low, 2)} to ${fixed(ci.high, 2)}"))
+            Reading(tr("σ dei residui", "σ of the residuals"), "${fixed(f.sigma, 1)} dB")
             Reading("R²", fixed(f.regression.r2, 3))
             if (f.exponent > 0.2) {
                 val factor = 10.0.pow(f.sigma / (10 * f.exponent))
-                Small("Un singolo RSSI dà la distanza a meno di un fattore ${fixed(factor, 2)} in più o in meno (una σ): a 4 m si legge da ${fixed(4 / factor, 1)} a ${fixed(4 * factor, 1)} m.")
+                Small(tr("Un singolo RSSI dà la distanza a meno di un fattore ${fixed(factor, 2)} in più o in meno (una σ): a 4 m si legge da ${fixed(4 / factor, 1)} a ${fixed(4 * factor, 1)} m.", "A single RSSI gives the distance within a factor of ${fixed(factor, 2)} either way (one σ): at 4 m you read from ${fixed(4 / factor, 1)} to ${fixed(4 * factor, 1)} m."))
             }
         }
-        if (s.measuredSource) Note("L'intervallo suppone campioni indipendenti. Quelli presi nello stesso punto condividono riflessioni e ostacoli, quindi l'incertezza vera è maggiore: varia posizione e orientamento.")
-        SaveRow("RSSI e distanza", "n = ${fixed(f.exponent, 2)}, σ = ${fixed(f.sigma, 1)} dB, ${samples.size} campioni", if (s.measuredSource) emptyMap() else mapOf("p0" to s.p0, "n" to s.exponent, "sigma" to s.shadowing, "seed" to s.distanceSeed), s.measuredSource) {
+        if (s.measuredSource) Note(tr("L'intervallo suppone campioni indipendenti. Quelli presi nello stesso punto condividono riflessioni e ostacoli, quindi l'incertezza vera è maggiore: varia posizione e orientamento.", "The interval assumes independent samples. Those taken at the same point share reflections and obstacles, so the true uncertainty is larger: vary position and orientation."))
+        SaveRow(tr("RSSI e distanza", "RSSI and distance"), tr("n = ${fixed(f.exponent, 2)}, σ = ${fixed(f.sigma, 1)} dB, ${samples.size} campioni", "n = ${fixed(f.exponent, 2)}, σ = ${fixed(f.sigma, 1)} dB, ${samples.size} samples"), if (s.measuredSource) emptyMap() else mapOf("p0" to s.p0, "n" to s.exponent, "sigma" to s.shadowing, "seed" to s.distanceSeed), s.measuredSource) {
             Export.csv(listOf("distance_m", "rssi_dbm"), samples.map { listOf(it.distance, it.rssi) })
         }
     }
@@ -138,33 +139,33 @@ private fun MeasurePanel(s: StatsState) {
         }
     }
 
-    Panel("Beacon da misurare") {
+    Panel(tr("Beacon da misurare", "Beacon to measure")) {
         when {
             state.readiness != RadioReadiness.READY -> {
-                Note("Per ricevere i beacon servono i permessi, il Bluetooth e la posizione attivi.", NoteKind.WARNING)
-                PrimaryButton("Abilita", onClick = scanner::resolve)
+                Note(tr("Per ricevere i beacon servono i permessi, il Bluetooth e la posizione attivi.", "To receive beacons, the permissions, Bluetooth and location must be active."), NoteKind.WARNING)
+                PrimaryButton(tr("Abilita", "Enable"), onClick = scanner::resolve)
             }
-            !state.scanning -> PrimaryButton("Avvia la scansione", onClick = scanner::start)
-            devices.isEmpty() -> Small("In ascolto. Avvia BLE Beacon sul Flipper.")
+            !state.scanning -> PrimaryButton(tr("Avvia la scansione", "Start scanning"), onClick = scanner::start)
+            devices.isEmpty() -> Small(tr("In ascolto. Avvia BLE Beacon sul Flipper.", "Listening. Start BLE Beacon on the Flipper."))
         }
         val shown = devices.sortedWith(compareByDescending<app.radiolab.ui.SeenDevice> { it.fromFlipper }.thenByDescending { it.rssi ?: -999 }).take(8)
         WrapRow(horizontal = 6.dp, vertical = 6.dp) {
             for (d in shown) LabChip("${d.name ?: d.address.takeLast(8)}  ${d.rssi ?: "–"}", d.address == s.target, enabled = s.remaining == 0) { s.target = d.address }
         }
-        LabSlider("Distanza reale, misurata col metro", s.targetDistance, 0.25..15.0, "${fixed(s.targetDistance, 2)} m") { if (s.remaining == 0) s.targetDistance = Math.rint(it * 4) / 4 }
-        ChipChoice(listOf(10, 20, 50), s.wanted, { "$it campioni" }) { if (s.remaining == 0) s.wanted = it }
+        LabSlider(tr("Distanza reale, misurata col metro", "Actual distance, measured with a tape"), s.targetDistance, 0.25..15.0, "${fixed(s.targetDistance, 2)} m") { if (s.remaining == 0) s.targetDistance = Math.rint(it * 4) / 4 }
+        ChipChoice(listOf(10, 20, 50), s.wanted, { tr("$it campioni", "$it samples") }) { if (s.remaining == 0) s.wanted = it }
         if (s.remaining > 0) {
             ProgressBar(1 - s.remaining / s.wanted.toFloat())
-            Small("Raccolti ${s.wanted - s.remaining} su ${s.wanted}. Il Flipper trasmette circa una volta al secondo: tieni fermi i dispositivi.")
-            SecondaryButton("Interrompi") { s.remaining = 0 }
-        } else PrimaryButton("Raccogli a ${fixed(s.targetDistance, 2)} m", enabled = target != null && state.scanning) { s.remaining = s.wanted }
+            Small(tr("Raccolti ${s.wanted - s.remaining} su ${s.wanted}. Il Flipper trasmette circa una volta al secondo: tieni fermi i dispositivi.", "Collected ${s.wanted - s.remaining} of ${s.wanted}. The Flipper transmits about once a second: keep the devices still."))
+            SecondaryButton(tr("Interrompi", "Interrupt")) { s.remaining = 0 }
+        } else PrimaryButton(tr("Raccogli a ${fixed(s.targetDistance, 2)} m", "Collect at ${fixed(s.targetDistance, 2)} m"), enabled = target != null && state.scanning) { s.remaining = s.wanted }
     }
-    if (s.measured.isNotEmpty()) Panel("Misure raccolte") {
-        Mono("  metri   campioni   media    σ", color = Lab.TextDim)
+    if (s.measured.isNotEmpty()) Panel(tr("Misure raccolte", "Measurements collected")) {
+        Mono(tr("  metri   campioni   media    σ", " metres    samples    mean    σ"), color = Lab.TextDim)
         for ((d, group) in s.measured.toList().groupBy { it.distance }.toSortedMap()) {
             val x = group.map { it.rssi }.toDoubleArray()
             Mono(fixed(d, 2).padStart(7) + "${x.size}".padStart(11) + fixed(Descriptive.mean(x), 1).padStart(8) + fixed(Descriptive.sd(x), 1).padStart(5))
         }
-        SecondaryButton("Azzera le misure") { s.measured.clear(); s.remaining = 0 }
+        SecondaryButton(tr("Azzera le misure", "Clear the measurements")) { s.measured.clear(); s.remaining = 0 }
     }
 }

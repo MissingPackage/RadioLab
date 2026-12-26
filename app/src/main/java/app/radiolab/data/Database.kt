@@ -15,6 +15,7 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import app.radiolab.core.Export
+import app.radiolab.core.tr
 import app.radiolab.ui.ExperimentRecord
 import app.radiolab.ui.ExperimentService
 import kotlinx.coroutines.CoroutineScope
@@ -126,8 +127,8 @@ class RoomExperiments(private val dao: LabDao, private val scope: CoroutineScope
         // Cut at the end of a line, so the file stays readable.
         val data = if (cut) csv.substring(0, csv.lastIndexOf('\n', MAX_CSV) + 1) else csv
         scope.launch {
-            dao.add(ExperimentEntity(createdMillis = System.currentTimeMillis(), kind = kind, title = title, summary = if (cut) "$summary (dati troncati)" else summary, measured = measured, parameters = Export.json(parameters), csv = data))
-            notify(if (cut) "Salvato in archivio, ma i dati erano troppi e sono stati troncati" else "Salvato in archivio")
+            dao.add(ExperimentEntity(createdMillis = System.currentTimeMillis(), kind = kind, title = title, summary = if (cut) tr("$summary (dati troncati)", "$summary (data truncated)") else summary, measured = measured, parameters = Export.json(parameters), csv = data))
+            notify(if (cut) tr("Salvato in archivio, ma i dati erano troppi e sono stati troncati", "Saved to the archive, but there was too much data and it was truncated") else tr("Salvato in archivio", "Saved to the archive"))
         }
     }
 

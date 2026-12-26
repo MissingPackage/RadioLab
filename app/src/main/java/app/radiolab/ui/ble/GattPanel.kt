@@ -10,10 +10,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.radiolab.core.PerLanguage
 import app.radiolab.core.ble.Bytes
 import app.radiolab.core.ble.KnownUuids
 import app.radiolab.core.gatt.ValueCodec
 import app.radiolab.core.gatt.VirtualDevices
+import app.radiolab.core.tr
 import app.radiolab.ui.ConnectionPhase
 import app.radiolab.ui.GattCharacteristic
 import app.radiolab.ui.LocalServices
@@ -34,14 +36,14 @@ import app.radiolab.ui.components.Small
 import app.radiolab.ui.components.WrapRow
 import app.radiolab.ui.theme.Lab
 
-private val KNOWN = VirtualDevices.ALL.flatMap { it.services }.flatMap { it.characteristics }.associateBy { it.uuid }
-private val KNOWN_SERVICES = VirtualDevices.ALL.flatMap { it.services }.associateBy { it.uuid }
+private val KNOWN by PerLanguage { VirtualDevices.ALL.flatMap { it.services }.flatMap { it.characteristics }.associateBy { it.uuid } }
+private val KNOWN_SERVICES by PerLanguage { VirtualDevices.ALL.flatMap { it.services }.associateBy { it.uuid } }
 
 internal fun serviceName(uuid: String): String? = KNOWN_SERVICES[uuid]?.name ?: KnownUuids.describe(uuid)
 
 @Composable
 fun LogPanel(title: String, log: List<LogEntry>) = Panel(title) {
-    if (log.isEmpty()) Small("Ancora nessun evento.")
+    if (log.isEmpty()) Small(tr("Ancora nessun evento.", "No events yet."))
     for (e in log.takeLast(60).reversed()) Mono(
         "${clock(e.timeMillis)} ${when (e.kind) { LogKind.IN -> "←"; LogKind.OUT -> "→"; LogKind.ERROR -> "!"; LogKind.INFO -> "·" }} ${e.text}",
         color = when (e.kind) { LogKind.ERROR -> Lab.Critical; LogKind.IN -> Lab.CyanText; LogKind.OUT -> Lab.AmberText; LogKind.INFO -> Lab.TextDim },
@@ -54,33 +56,33 @@ internal fun GattPanel(s: BleState, d: SeenDevice) {
     val state by gatt.state.collectAsState()
     val log by gatt.log.collectAsState()
     val here = state.address == d.address
-    SecondaryButton("Torna ai pacchetti") { s.showGatt = false }
+    SecondaryButton(tr("Torna ai pacchetti", "Back to the packets")) { s.showGatt = false }
     Panel(d.name ?: d.address) {
-        Reading("Stato", when (if (here) state.phase else ConnectionPhase.IDLE) {
-            ConnectionPhase.IDLE -> "non collegato"
-            ConnectionPhase.CONNECTING -> "connessione…"
-            ConnectionPhase.DISCOVERING -> "ricerca dei servizi…"
-            ConnectionPhase.CONNECTED -> "collegato"
-            ConnectionPhase.DISCONNECTING -> "chiusura…"
+        Reading(tr("Stato", "State"), when (if (here) state.phase else ConnectionPhase.IDLE) {
+            ConnectionPhase.IDLE -> tr("non collegato", "not connected")
+            ConnectionPhase.CONNECTING -> tr("connessione…", "connecting…")
+            ConnectionPhase.DISCOVERING -> tr("ricerca dei servizi…", "discovering services…")
+            ConnectionPhase.CONNECTED -> tr("collegato", "connected")
+            ConnectionPhase.DISCONNECTING -> tr("chiusura…", "closing…")
         })
         if (here && state.phase == ConnectionPhase.CONNECTED) {
-            Reading("MTU", "${state.mtu} byte")
-            state.rssi?.let { Reading("RSSI della connessione", "$it dBm") }
+            Reading("MTU", tr("${state.mtu} byte", "${state.mtu} bytes"))
+            state.rssi?.let { Reading(tr("RSSI della connessione", "Connection RSSI"), "$it dBm") }
         }
         if (here) state.error?.let { Note(it, NoteKind.ERROR) }
         if (!here || state.phase == ConnectionPhase.IDLE) {
-            Note("Collegati solo a dispositivi tuoi: scrivere su quelli altrui può cambiarne il funzionamento.", NoteKind.WARNING)
-            PrimaryButton("È mio, collegati") { gatt.connect(d.address) }
-        } else SecondaryButton("Scollega", onClick = gatt::disconnect)
+            Note(tr("Collegati solo a dispositivi tuoi: scrivere su quelli altrui può cambiarne il funzionamento.", "Connect only to your own devices: writing to someone else's can change how it works."), NoteKind.WARNING)
+            PrimaryButton(tr("È mio, collegati", "It is mine, connect")) { gatt.connect(d.address) }
+        } else SecondaryButton(tr("Scollega", "Unlink"), onClick = gatt::disconnect)
     }
     if (here && state.phase == ConnectionPhase.CONNECTED) for (service in state.services) {
-        Panel(serviceName(service.uuid) ?: "Servizio non standard") {
+        Panel(serviceName(service.uuid) ?: tr("Servizio non standard", "Non-standard service")) {
             Mono(KnownUuids.compact(service.uuid), color = Lab.TextDim)
-            if (service.characteristics.isEmpty()) Small("Nessuna caratteristica.")
+            if (service.characteristics.isEmpty()) Small(tr("Nessuna caratteristica.", "No characteristics."))
             for (c in service.characteristics) Characteristic(c, gatt::read, gatt::write, gatt::setNotify)
         }
     }
-    LogPanel("Registro", log)
+    LogPanel(tr("Registro", "Log"), log)
 }
 
 @Composable
@@ -88,20 +90,20 @@ private fun Characteristic(c: GattCharacteristic, onRead: (Int) -> Unit, onWrite
     val spec = KNOWN[c.uuid]
     var text by remember(c.id) { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        Body(spec?.name ?: KnownUuids.describe(c.uuid) ?: "Caratteristica non standard")
-        Mono(KnownUuids.compact(c.uuid) + "   " + listOfNotNull(if (c.canRead) "lettura" else null, if (c.canWrite) "scrittura" else null, if (c.canNotify) "notifica" else null).joinToString(), color = Lab.TextDim)
+        Body(spec?.name ?: KnownUuids.describe(c.uuid) ?: tr("Caratteristica non standard", "Non-standard characteristic"))
+        Mono(KnownUuids.compact(c.uuid) + "   " + listOfNotNull(if (c.canRead) tr("lettura", "read") else null, if (c.canWrite) tr("scrittura", "write") else null, if (c.canNotify) tr("notifica", "notify") else null).joinToString(), color = Lab.TextDim)
         c.value?.let { v ->
-            Mono("hex  ${Bytes.hex(v).ifEmpty { "(vuoto)" }}")
-            if (spec != null) Reading("Valore", spec.codec.describe(v, spec.unit), color = Lab.AmberText)
-            else if (v.isNotEmpty() && v.all { it in 32..126 }) Reading("Testo", String(v, Charsets.UTF_8), color = Lab.AmberText)
+            Mono(tr("hex  ${Bytes.hex(v).ifEmpty { "(vuoto)" }}", "hex  ${Bytes.hex(v).ifEmpty { "(empty)" }}"))
+            if (spec != null) Reading(tr("Valore", "Value"), spec.codec.describe(v, spec.unit), color = Lab.AmberText)
+            else if (v.isNotEmpty() && v.all { it in 32..126 }) Reading(tr("Testo", "Text"), String(v, Charsets.UTF_8), color = Lab.AmberText)
         }
-        if (c.canRead) SecondaryButton("Leggi") { onRead(c.id) }
-        if (c.canNotify) LabSwitch("Ricevi le notifiche", c.notifying) { onNotify(c.id, it) }
+        if (c.canRead) SecondaryButton(tr("Leggi", "Read")) { onRead(c.id) }
+        if (c.canNotify) LabSwitch(tr("Ricevi le notifiche", "Receive notifications"), c.notifying) { onNotify(c.id, it) }
         if (c.canWrite) {
             val asText = spec?.codec == ValueCodec.TEXT
             val data = if (asText) text.toByteArray(Charsets.UTF_8) else Bytes.parseHex(text)
-            LabField(if (asText) "Testo da scrivere" else "Byte da scrivere (hex)", text, error = if (text.isNotEmpty() && data == null) "Due cifre esadecimali per ogni byte" else null) { text = it }
-            WrapRow { SecondaryButton("Scrivi", enabled = data != null && data.isNotEmpty()) { onWrite(c.id, data!!) } }
+            LabField(if (asText) tr("Testo da scrivere", "Text to write") else tr("Byte da scrivere (hex)", "Bytes to write (hex)"), text, error = if (text.isNotEmpty() && data == null) tr("Due cifre esadecimali per ogni byte", "Two hexadecimal digits per byte") else null) { text = it }
+            WrapRow { SecondaryButton(tr("Scrivi", "Write"), enabled = data != null && data.isNotEmpty()) { onWrite(c.id, data!!) } }
             spec?.explanation?.let { Small(it) }
         }
     }

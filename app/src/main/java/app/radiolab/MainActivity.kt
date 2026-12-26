@@ -13,6 +13,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +26,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.ViewModel
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
+import app.radiolab.core.tr
 import app.radiolab.data.AndroidFiles
+import app.radiolab.data.AndroidPreferences
 import app.radiolab.data.LabDatabase
 import app.radiolab.data.RoomExperiments
 import app.radiolab.data.RoomRegistry
@@ -35,11 +40,12 @@ import app.radiolab.radio.AndroidPeripheral
 import app.radiolab.radio.AndroidScanner
 import app.radiolab.radio.Radio
 import app.radiolab.ui.AppState
+import app.radiolab.ui.Preferences
 import app.radiolab.ui.RadioLabApp
 import app.radiolab.ui.Services
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.RadioLabTheme
-import androidx.activity.viewModels
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -49,12 +55,19 @@ class RadioLabApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val radio by lazy { Radio(this) }
     val files by lazy { AndroidFiles(this, scope) }
+    private val preferences by lazy { AndroidPreferences(this) }
     private val dao by lazy { LabDatabase.open(this).dao() }
     val services by lazy {
         Services(
             AndroidScanner(radio), AndroidGattClient(this, radio), AndroidPeripheral(this, radio),
             RoomExperiments(dao, scope, files::say), files, RoomRegistry(dao, scope), RoomSessions(dao, scope),
+            preferences,
         )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        I18n.language = Language.fromCode(preferences.get(Preferences.LANGUAGE)) ?: Language.forSystem(Locale.getDefault().language)
     }
 }
 
@@ -72,7 +85,7 @@ class MainActivity : ComponentActivity(), Radio.Host {
     private val createJson = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { app.files.created(it) }
 
     override fun askPermissions(permissions: Array<String>) = this.permissions.launch(permissions)
-    override fun enableBluetooth() = try { bluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) } catch (_: SecurityException) { app.files.say("Accendi il Bluetooth dalle impostazioni rapide") }
+    override fun enableBluetooth() = try { bluetooth.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) } catch (_: SecurityException) { app.files.say(tr("Accendi il Bluetooth dalle impostazioni rapide", "Turn on Bluetooth from the quick settings")) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -113,7 +126,7 @@ class MainActivity : ComponentActivity(), Radio.Host {
         super.onDestroy()
     }
 
-    private fun picker(launch: () -> Unit) = try { launch() } catch (_: ActivityNotFoundException) { app.files.say("Sul telefono manca un'app per scegliere i file") }
+    private fun picker(launch: () -> Unit) = try { launch() } catch (_: ActivityNotFoundException) { app.files.say(tr("Sul telefono manca un'app per scegliere i file", "This phone has no app for choosing files")) }
 
     private fun receive(i: Intent?) {
         val uri: Uri? = when (i?.action) {

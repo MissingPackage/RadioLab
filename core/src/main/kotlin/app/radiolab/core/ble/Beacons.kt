@@ -1,16 +1,21 @@
 package app.radiolab.core.ble
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
 import kotlin.math.pow
 
-enum class BeaconFormat(val label: String) {
-    BTHOME_V2("BTHome V2"),
-    BTHOME_V1("BTHome V1"),
-    IBEACON("iBeacon"),
-    EDDYSTONE_TLM("Eddystone TLM"),
-    ATC1441("ATC1441"),
-    PVVX("ATC (formato pvvx)"),
-    MIBEACON("MiBeacon"),
-    OEPL("OpenEPaperLink"),
+enum class BeaconFormat(label: Tr) {
+    BTHOME_V2(Tr("BTHome V2")),
+    BTHOME_V1(Tr("BTHome V1")),
+    IBEACON(Tr("iBeacon")),
+    EDDYSTONE_TLM(Tr("Eddystone TLM")),
+    ATC1441(Tr("ATC1441")),
+    PVVX(Tr("ATC (formato pvvx)", "ATC (pvvx format)")),
+    MIBEACON(Tr("MiBeacon")),
+    OEPL(Tr("OpenEPaperLink"));
+
+    val label: String by label
 }
 
 class DecodedBeacon(
@@ -34,8 +39,8 @@ object BeaconDecoder {
     val FLIPPER_NAMES = setOf("FZ BTH2", "FZ BTH1", "FZ", "FZ EDDY", "FZ ATC", "FZMI", "FZ OEPL")
     const val FLIPPER_IBEACON_UUID = "FACADEFA-DECA-FEED-BEEF-FACADEDECADE"
 
-    private const val ABSOLUTE_CURRENT = "La corrente è in valore assoluto: l'app Flipper scarta il segno, quindi non dice se la batteria si carica o si scarica. " +
-        "Le due temperature sono, nell'ordine, quella della batteria e quella del circuito di ricarica."
+    private val ABSOLUTE_CURRENT: String get() = tr("La corrente è in valore assoluto: l'app Flipper scarta il segno, quindi non dice se la batteria si carica o si scarica. ", "Current is an absolute value: the Flipper app drops the sign, so it does not tell whether the battery is charging or discharging. ") +
+        tr("Le due temperature sono, nell'ordine, quella della batteria e quella del circuito di ricarica.", "The two temperatures are, in order, that of the battery and that of the charging circuit.")
 
     fun decode(packet: AdPacket): DecodedBeacon? {
         val flipper = packet.name in FLIPPER_NAMES
@@ -72,19 +77,19 @@ object BeaconDecoder {
         val encrypted = info and 1 == 1
         val fields = arrayListOf(
             ByteField(
-                s.dataOffset + 2, 1, "Informazioni", "0x%02X".format(info),
-                "Bit 0 = cifratura (${if (encrypted) "sì" else "no"}); bit 2 = invio a evento (${if (info and 4 != 0) "sì" else "no"}); bit 5–7 = versione ($version).",
+                s.dataOffset + 2, 1, tr("Informazioni", "Information"), "0x%02X".format(info),
+                tr("Bit 0 = cifratura (${if (encrypted) "sì" else "no"}); bit 2 = invio a evento (${if (info and 4 != 0) "sì" else "no"}); bit 5–7 = versione ($version).", "Bit 0 = encryption (${if (encrypted) "yes" else "no"}); bit 2 = sent on event (${if (info and 4 != 0) "yes" else "no"}); bits 5–7 = version ($version)."),
             ),
         )
         if (encrypted) {
-            return DecodedBeacon(BeaconFormat.BTHOME_V2, fields, emptyList(), listOf("Contenuto cifrato (AES-CCM): senza la chiave non è leggibile, e RadioLab non prova a leggerlo."), flipper)
+            return DecodedBeacon(BeaconFormat.BTHOME_V2, fields, emptyList(), listOf(tr("Contenuto cifrato (AES-CCM): senza la chiave non è leggibile, e RadioLab non prova a leggerlo.", "Encrypted content (AES-CCM): it cannot be read without the key, and RadioLab does not try to.")), flipper)
         }
         val measurements = ArrayList<Measurement>()
         val notes = ArrayList<String>()
-        if (version != 2) notes += "La versione dichiarata è $version, non 2: i valori potrebbero essere interpretati male."
+        if (version != 2) notes += tr("La versione dichiarata è $version, non 2: i valori potrebbero essere interpretati male.", "The declared version is $version, not 2: the values may be misinterpreted.")
         val order = BtHome.readObjects(s.data, 3, s.dataOffset, fields, measurements, notes)
         if (order.zipWithNext().any { (a, b) -> b < a }) {
-            notes += "Gli identificativi non sono in ordine crescente, come invece chiede BTHome V2: qualche ricevitore potrebbe fermarsi prima."
+            notes += tr("Gli identificativi non sono in ordine crescente, come invece chiede BTHome V2: qualche ricevitore potrebbe fermarsi prima.", "The identifiers are not in ascending order, as BTHome V2 requires: some receivers may stop earlier.")
         }
         if (flipper) notes += ABSOLUTE_CURRENT
         return bthome(BeaconFormat.BTHOME_V2, fields, measurements, notes, flipper)
@@ -92,7 +97,7 @@ object BeaconDecoder {
 
     private fun bthomeV1(p: AdPacket, flipper: Boolean): DecodedBeacon? {
         p.serviceData(0x181E)?.let {
-            return DecodedBeacon(BeaconFormat.BTHOME_V1, emptyList(), emptyList(), listOf("BTHome V1 cifrato: senza la chiave non è leggibile."), flipper)
+            return DecodedBeacon(BeaconFormat.BTHOME_V1, emptyList(), emptyList(), listOf(tr("BTHome V1 cifrato: senza la chiave non è leggibile.", "Encrypted BTHome V1: it cannot be read without the key.")), flipper)
         }
         val s = p.serviceData(0x181C) ?: return null
         if (s.data.size < 4) return null
@@ -106,8 +111,8 @@ object BeaconDecoder {
         fields.clear(); measurements.clear(); notes.clear()
         BtHome.readObjects(s.data, 2, s.dataOffset, fields, measurements, notes)
         if (measurements.isEmpty()) return null
-        notes += "Nella BTHome V1 ogni oggetto comincia con un byte che ne indica lunghezza e tipo. Qui manca: gli oggetti sono scritti " +
-            "come nella V2. L'app BLE Beacon del Flipper fa così, quindi un ricevitore V1 rigoroso li scarta."
+        notes += tr("Nella BTHome V1 ogni oggetto comincia con un byte che ne indica lunghezza e tipo. Qui manca: gli oggetti sono scritti ", "In BTHome V1 every object starts with a byte that states its length and type. Here it is missing: the objects are written ") +
+            tr("come nella V2. L'app BLE Beacon del Flipper fa così, quindi un ricevitore V1 rigoroso li scarta.", "as in V2. This is what the Flipper's BLE Beacon app does, so a strict V1 receiver discards them.")
         if (flipper) notes += ABSOLUTE_CURRENT
         return bthome(BeaconFormat.BTHOME_V1, fields, measurements, notes, flipper)
     }
@@ -127,20 +132,20 @@ object BeaconDecoder {
         val origin = if (flipper) Origin.SIMULATED else Origin.DECLARED
         val notes = ArrayList<String>()
         if (flipper) {
-            notes += "UUID, major, minor e potenza sono valori fissi dell'app Flipper: nessuno è misurato."
-            notes += "L'app intende major FACA e minor DEFA, ma li trasmette col byte meno significativo per primo: letti secondo la specifica diventano CAFA e FADE."
+            notes += tr("UUID, major, minor e potenza sono valori fissi dell'app Flipper: nessuno è misurato.", "UUID, major, minor and power are fixed values of the Flipper app: none is measured.")
+            notes += tr("L'app intende major FACA e minor DEFA, ma li trasmette col byte meno significativo per primo: letti secondo la specifica diventano CAFA e FADE.", "The app intends major FACA and minor DEFA, but transmits them least significant byte first: read according to the specification they become CAFA and FADE.")
         }
         return DecodedBeacon(
             BeaconFormat.IBEACON,
             listOf(
-                ByteField(o + 2, 1, "Tipo", "0x02", "Tipo di messaggio Apple: iBeacon."),
-                ByteField(o + 3, 1, "Lunghezza", "21 byte", "UUID (16) + major (2) + minor (2) + potenza (1)."),
-                ByteField(o + 4, 16, "UUID", uuid, "Identifica la famiglia di beacon.", origin),
-                ByteField(o + 20, 2, "Major", "$major (0x%04X)".format(major), "Primo livello di raggruppamento, byte più significativo per primo.", origin),
-                ByteField(o + 22, 2, "Minor", "$minor (0x%04X)".format(minor), "Secondo livello, distingue il singolo beacon.", origin),
-                ByteField(o + 24, 1, "Potenza a 1 m", "$power dBm", "RSSI atteso a un metro: serve a stimare la distanza col modello log-distanza.", origin),
+                ByteField(o + 2, 1, tr("Tipo", "Type"), "0x02", tr("Tipo di messaggio Apple: iBeacon.", "Apple message type: iBeacon.")),
+                ByteField(o + 3, 1, tr("Lunghezza", "Length"), tr("21 byte", "21 bytes"), tr("UUID (16) + major (2) + minor (2) + potenza (1).", "UUID (16) + major (2) + minor (2) + power (1).")),
+                ByteField(o + 4, 16, "UUID", uuid, tr("Identifica la famiglia di beacon.", "Identifies the family of beacons."), origin),
+                ByteField(o + 20, 2, "Major", "$major (0x%04X)".format(major), tr("Primo livello di raggruppamento, byte più significativo per primo.", "First grouping level, most significant byte first."), origin),
+                ByteField(o + 22, 2, "Minor", "$minor (0x%04X)".format(minor), tr("Secondo livello, distingue il singolo beacon.", "Second level, distinguishes the individual beacon."), origin),
+                ByteField(o + 24, 1, tr("Potenza a 1 m", "Power at 1 m"), "$power dBm", tr("RSSI atteso a un metro: serve a stimare la distanza col modello log-distanza.", "Expected RSSI at one metre: used to estimate distance with the log-distance model."), origin),
             ),
-            listOf(Measurement("RSSI di riferimento a 1 m", power.toDouble(), "dBm", origin, 0)),
+            listOf(Measurement(tr("RSSI di riferimento a 1 m", "Reference RSSI at 1 m"), power.toDouble(), "dBm", origin, 0)),
             notes, flipper,
         )
     }
@@ -161,28 +166,28 @@ object BeaconDecoder {
         val count = if (little) Bytes.u32le(d, 8) else Bytes.u32be(d, 8)
         val time = if (little) Bytes.u32le(d, 12) else Bytes.u32be(d, 12)
         val seconds = if (little) time.toDouble() else time / 10.0
-        val order = if (little) "byte meno significativo per primo (variante Flipper)" else "byte più significativo per primo"
+        val order = if (little) tr("byte meno significativo per primo (variante Flipper)", "least significant byte first (Flipper variant)") else tr("byte più significativo per primo", "most significant byte first")
         val counterOrigin = if (little) Origin.SIMULATED else Origin.DECLARED
         val temp = rawTemp / 256.0
         val measurements = ArrayList<Measurement>()
-        if (mv != 0) measurements += Measurement("Tensione batteria", mv / 1000.0, "V", Origin.MEASURED, 3)
-        if (rawTemp != -32768) measurements += Measurement("Temperatura", temp, "°C", Origin.MEASURED, if (little) 0 else 2)
-        measurements += Measurement("Advertising inviati", count.toDouble(), "", counterOrigin, 0)
-        measurements += Measurement("Tempo di attività", seconds, "s", counterOrigin, if (little) 0 else 1)
+        if (mv != 0) measurements += Measurement(tr("Tensione batteria", "Battery voltage"), mv / 1000.0, "V", Origin.MEASURED, 3)
+        if (rawTemp != -32768) measurements += Measurement(tr("Temperatura", "Temperature"), temp, "°C", Origin.MEASURED, if (little) 0 else 2)
+        measurements += Measurement(tr("Advertising inviati", "Advertisements sent"), count.toDouble(), "", counterOrigin, 0)
+        measurements += Measurement(tr("Tempo di attività", "Uptime"), seconds, "s", counterOrigin, if (little) 0 else 1)
         val notes = if (!little) emptyList() else listOf(
-            "Eddystone prescrive il byte più significativo per primo; l'app Flipper usa l'ordine opposto. Un ricevitore standard leggerebbe ${be / 1000.0} V.",
-            "La temperatura è troncata al grado intero e il tempo è in secondi, non in decimi come da specifica.",
-            "Il contatore conta gli aggiornamenti dell'app (uno ogni 2 s), non i pacchetti trasmessi davvero.",
+            tr("Eddystone prescrive il byte più significativo per primo; l'app Flipper usa l'ordine opposto. Un ricevitore standard leggerebbe ${be / 1000.0} V.", "Eddystone prescribes the most significant byte first; the Flipper app uses the opposite order. A standard receiver would read ${be / 1000.0} V."),
+            tr("La temperatura è troncata al grado intero e il tempo è in secondi, non in decimi come da specifica.", "The temperature is truncated to whole degrees and the time is in seconds, not in tenths as the specification says."),
+            tr("Il contatore conta gli aggiornamenti dell'app (uno ogni 2 s), non i pacchetti trasmessi davvero.", "The counter counts the app's updates (one every 2 s), not the packets actually transmitted."),
         )
         return DecodedBeacon(
             BeaconFormat.EDDYSTONE_TLM,
             listOf(
-                ByteField(o + 2, 1, "Tipo di frame", "0x20 TLM", "Telemetria: stato di salute del beacon."),
-                ByteField(o + 3, 1, "Versione", "0x00", "TLM non cifrato."),
-                ByteField(o + 4, 2, "Tensione batteria", "$mv mV", "Un'unità vale 1 mV, $order.", Origin.MEASURED),
-                ByteField(o + 6, 2, "Temperatura", "%.2f °C".format(java.util.Locale.ITALY, temp), "Virgola fissa 8.8: un byte per i gradi interi e uno per i 256-esimi, $order.", Origin.MEASURED),
-                ByteField(o + 8, 4, "Contatore", "$count", "Pacchetti inviati dall'accensione, $order.", counterOrigin),
-                ByteField(o + 12, 4, "Tempo di attività", "%.1f s".format(java.util.Locale.ITALY, seconds), if (little) "Secondi (variante Flipper)." else "Unità da 0,1 s.", counterOrigin),
+                ByteField(o + 2, 1, tr("Tipo di frame", "Frame type"), "0x20 TLM", tr("Telemetria: stato di salute del beacon.", "Telemetry: the beacon's state of health.")),
+                ByteField(o + 3, 1, tr("Versione", "Version"), "0x00", tr("TLM non cifrato.", "Unencrypted TLM.")),
+                ByteField(o + 4, 2, tr("Tensione batteria", "Battery voltage"), "$mv mV", tr("Un'unità vale 1 mV, $order.", "One unit is 1 mV, $order."), Origin.MEASURED),
+                ByteField(o + 6, 2, tr("Temperatura", "Temperature"), "%.2f °C".format(I18n.locale, temp), tr("Virgola fissa 8.8: un byte per i gradi interi e uno per i 256-esimi, $order.", "8.8 fixed point: one byte for whole degrees and one for 256ths, $order."), Origin.MEASURED),
+                ByteField(o + 8, 4, tr("Contatore", "Counter"), "$count", tr("Pacchetti inviati dall'accensione, $order.", "Packets sent since power-on, $order."), counterOrigin),
+                ByteField(o + 12, 4, tr("Tempo di attività", "Uptime"), "%.1f s".format(I18n.locale, seconds), if (little) tr("Secondi (variante Flipper).", "Seconds (Flipper variant).") else tr("Unità da 0,1 s.", "Units of 0.1 s."), counterOrigin),
             ),
             measurements, notes, flipperName || little,
         )
@@ -204,26 +209,26 @@ object BeaconDecoder {
         val counter = Bytes.u8(d, 14)
         val mac = (2..7).joinToString(":") { Bytes.hex(d[it]) }
         val simulated = if (little) Origin.SIMULATED else Origin.MEASURED
-        val order = if (little) "byte meno significativo per primo (variante Flipper)" else "byte più significativo per primo"
+        val order = if (little) tr("byte meno significativo per primo (variante Flipper)", "least significant byte first (Flipper variant)") else tr("byte più significativo per primo", "most significant byte first")
         return DecodedBeacon(
             BeaconFormat.ATC1441,
             listOf(
-                ByteField(o + 2, 6, "MAC", mac, "Indirizzo ripetuto nel contenuto, perché alcuni sistemi nascondono quello vero.", if (little) Origin.SIMULATED else Origin.DECLARED),
-                ByteField(o + 8, 2, "Temperatura", "%.1f °C".format(java.util.Locale.ITALY, temp), "Intero con segno, 0,1 °C per unità, $order.", Origin.MEASURED),
-                ByteField(o + 10, 1, "Umidità", "$humidity %", "Percentuale intera." + if (little) " Il Flipper non ha un igrometro: il valore è inventato dall'app." else "", simulated),
-                ByteField(o + 11, 1, "Batteria", "$battery %", "Percentuale di carica.", Origin.MEASURED),
-                ByteField(o + 12, 2, "Tensione batteria", "$mv mV", "Un'unità vale 1 mV, $order.", Origin.MEASURED),
-                ByteField(o + 14, 1, "Contatore", "$counter", "Aumenta a ogni nuova misura: permette di scartare i duplicati.", if (little) Origin.SIMULATED else Origin.DECLARED),
+                ByteField(o + 2, 6, "MAC", mac, tr("Indirizzo ripetuto nel contenuto, perché alcuni sistemi nascondono quello vero.", "Address repeated in the content, because some systems hide the real one."), if (little) Origin.SIMULATED else Origin.DECLARED),
+                ByteField(o + 8, 2, tr("Temperatura", "Temperature"), "%.1f °C".format(I18n.locale, temp), tr("Intero con segno, 0,1 °C per unità, $order.", "Signed integer, 0.1 °C per unit, $order."), Origin.MEASURED),
+                ByteField(o + 10, 1, tr("Umidità", "Humidity"), "$humidity %", tr("Percentuale intera.", "Whole percentage.") + if (little) tr(" Il Flipper non ha un igrometro: il valore è inventato dall'app.", " The Flipper has no hygrometer: the value is made up by the app.") else "", simulated),
+                ByteField(o + 11, 1, tr("Batteria", "Battery"), "$battery %", tr("Percentuale di carica.", "Charge percentage."), Origin.MEASURED),
+                ByteField(o + 12, 2, tr("Tensione batteria", "Battery voltage"), "$mv mV", tr("Un'unità vale 1 mV, $order.", "One unit is 1 mV, $order."), Origin.MEASURED),
+                ByteField(o + 14, 1, tr("Contatore", "Counter"), "$counter", tr("Aumenta a ogni nuova misura: permette di scartare i duplicati.", "Increases at every new measurement: lets receivers discard duplicates."), if (little) Origin.SIMULATED else Origin.DECLARED),
             ),
             listOf(
-                Measurement("Temperatura", temp, "°C", Origin.MEASURED, 1),
-                Measurement("Umidità", humidity.toDouble(), "%", simulated, 0),
-                Measurement("Batteria", battery.toDouble(), "%", Origin.MEASURED, 0),
-                Measurement("Tensione batteria", mv / 1000.0, "V", Origin.MEASURED, 3),
+                Measurement(tr("Temperatura", "Temperature"), temp, "°C", Origin.MEASURED, 1),
+                Measurement(tr("Umidità", "Humidity"), humidity.toDouble(), "%", simulated, 0),
+                Measurement(tr("Batteria", "Battery"), battery.toDouble(), "%", Origin.MEASURED, 0),
+                Measurement(tr("Tensione batteria", "Battery voltage"), mv / 1000.0, "V", Origin.MEASURED, 3),
             ),
             if (!little) emptyList() else listOf(
-                "Il formato ATC1441 originale scrive temperatura e tensione col byte più significativo per primo; l'app Flipper usa l'ordine opposto. " +
-                    "Un ricevitore standard leggerebbe ${Bytes.s16be(d, 8) / 10.0} °C.",
+                tr("Il formato ATC1441 originale scrive temperatura e tensione col byte più significativo per primo; l'app Flipper usa l'ordine opposto. ", "The original ATC1441 format writes temperature and voltage most significant byte first; the Flipper app uses the opposite order. ") +
+                    tr("Un ricevitore standard leggerebbe ${Bytes.s16be(d, 8) / 10.0} °C.", "A standard receiver would read ${Bytes.s16be(d, 8) / 10.0} °C."),
             ),
             flipperName,
         )
@@ -238,19 +243,19 @@ object BeaconDecoder {
         return DecodedBeacon(
             BeaconFormat.PVVX,
             listOf(
-                ByteField(o + 2, 6, "MAC", mac, "Indirizzo, byte meno significativo per primo.", Origin.DECLARED),
-                ByteField(o + 8, 2, "Temperatura", "%.2f °C".format(java.util.Locale.ITALY, temp), "Intero con segno, 0,01 °C per unità.", Origin.MEASURED),
-                ByteField(o + 10, 2, "Umidità", "%.2f %%".format(java.util.Locale.ITALY, hum), "0,01 % per unità.", Origin.MEASURED),
-                ByteField(o + 12, 2, "Tensione batteria", "$mv mV", "Un'unità vale 1 mV.", Origin.MEASURED),
-                ByteField(o + 14, 1, "Batteria", "$battery %", "Percentuale di carica.", Origin.MEASURED),
-                ByteField(o + 15, 1, "Contatore", "${Bytes.u8(d, 15)}", "Aumenta a ogni nuova misura.", Origin.DECLARED),
-                ByteField(o + 16, 1, "Flags", "0x%02X".format(Bytes.u8(d, 16)), "Stato di pulsante e soglie.", Origin.DECLARED),
+                ByteField(o + 2, 6, "MAC", mac, tr("Indirizzo, byte meno significativo per primo.", "Address, least significant byte first."), Origin.DECLARED),
+                ByteField(o + 8, 2, tr("Temperatura", "Temperature"), "%.2f °C".format(I18n.locale, temp), tr("Intero con segno, 0,01 °C per unità.", "Signed integer, 0.01 °C per unit."), Origin.MEASURED),
+                ByteField(o + 10, 2, tr("Umidità", "Humidity"), "%.2f %%".format(I18n.locale, hum), tr("0,01 % per unità.", "0.01% per unit."), Origin.MEASURED),
+                ByteField(o + 12, 2, tr("Tensione batteria", "Battery voltage"), "$mv mV", tr("Un'unità vale 1 mV.", "One unit is 1 mV."), Origin.MEASURED),
+                ByteField(o + 14, 1, tr("Batteria", "Battery"), "$battery %", tr("Percentuale di carica.", "Charge percentage."), Origin.MEASURED),
+                ByteField(o + 15, 1, tr("Contatore", "Counter"), "${Bytes.u8(d, 15)}", tr("Aumenta a ogni nuova misura.", "Increases at every new measurement."), Origin.DECLARED),
+                ByteField(o + 16, 1, "Flags", "0x%02X".format(Bytes.u8(d, 16)), tr("Stato di pulsante e soglie.", "State of the button and thresholds."), Origin.DECLARED),
             ),
             listOf(
-                Measurement("Temperatura", temp, "°C", Origin.MEASURED, 2),
-                Measurement("Umidità", hum, "%", Origin.MEASURED, 2),
-                Measurement("Batteria", battery.toDouble(), "%", Origin.MEASURED, 0),
-                Measurement("Tensione batteria", mv / 1000.0, "V", Origin.MEASURED, 3),
+                Measurement(tr("Temperatura", "Temperature"), temp, "°C", Origin.MEASURED, 2),
+                Measurement(tr("Umidità", "Humidity"), hum, "%", Origin.MEASURED, 2),
+                Measurement(tr("Batteria", "Battery"), battery.toDouble(), "%", Origin.MEASURED, 0),
+                Measurement(tr("Tensione batteria", "Battery voltage"), mv / 1000.0, "V", Origin.MEASURED, 3),
             ),
             emptyList(), flipper,
         )
@@ -270,22 +275,22 @@ object BeaconDecoder {
         return DecodedBeacon(
             BeaconFormat.MIBEACON,
             listOf(
-                ByteField(o + 2, 2, "Frame control", "0x%04X".format(Bytes.u16le(d, 2)), "Bit che dichiarano quali parti seguono.", Origin.SIMULATED),
-                ByteField(o + 4, 2, "ID prodotto", "0x%04X".format(Bytes.u16le(d, 4)), "Modello del dispositivo: qui è un segnaposto.", Origin.SIMULATED),
-                ByteField(o + 6, 6, "MAC", (6..11).joinToString(":") { Bytes.hex(d[it]) }, "Indirizzo fisso scritto nell'app.", Origin.SIMULATED),
-                ByteField(o + 12, 1, "Oggetto", "0x0D", "Temperatura."),
-                ByteField(o + 13, 2, "Temperatura", "$temp °C", "Gradi interi, byte meno significativo per primo.", Origin.MEASURED),
-                ByteField(o + 15, 1, "Oggetto", "0x06", "Umidità."),
-                ByteField(o + 16, 2, "Umidità", "%.1f %%".format(java.util.Locale.ITALY, hum), "0,1 % per unità. Il Flipper non ha un igrometro: valore inventato dall'app.", Origin.SIMULATED),
-                ByteField(o + 18, 1, "Oggetto", "0x0A", "Batteria."),
-                ByteField(o + 19, 1, "Batteria", "$battery %", "Percentuale di carica.", Origin.MEASURED),
+                ByteField(o + 2, 2, "Frame control", "0x%04X".format(Bytes.u16le(d, 2)), tr("Bit che dichiarano quali parti seguono.", "Bits that state which parts follow."), Origin.SIMULATED),
+                ByteField(o + 4, 2, tr("ID prodotto", "Product ID"), "0x%04X".format(Bytes.u16le(d, 4)), tr("Modello del dispositivo: qui è un segnaposto.", "Device model: here it is a placeholder."), Origin.SIMULATED),
+                ByteField(o + 6, 6, "MAC", (6..11).joinToString(":") { Bytes.hex(d[it]) }, tr("Indirizzo fisso scritto nell'app.", "Fixed address written in the app."), Origin.SIMULATED),
+                ByteField(o + 12, 1, tr("Oggetto", "Object"), "0x0D", tr("Temperatura.", "Temperature.")),
+                ByteField(o + 13, 2, tr("Temperatura", "Temperature"), "$temp °C", tr("Gradi interi, byte meno significativo per primo.", "Whole degrees, least significant byte first."), Origin.MEASURED),
+                ByteField(o + 15, 1, tr("Oggetto", "Object"), "0x06", tr("Umidità.", "Humidity.")),
+                ByteField(o + 16, 2, tr("Umidità", "Humidity"), "%.1f %%".format(I18n.locale, hum), tr("0,1 % per unità. Il Flipper non ha un igrometro: valore inventato dall'app.", "0.1% per unit. The Flipper has no hygrometer: value made up by the app."), Origin.SIMULATED),
+                ByteField(o + 18, 1, tr("Oggetto", "Object"), "0x0A", tr("Batteria.", "Battery.")),
+                ByteField(o + 19, 1, tr("Batteria", "Battery"), "$battery %", tr("Percentuale di carica.", "Charge percentage."), Origin.MEASURED),
             ),
             listOf(
-                Measurement("Temperatura", temp.toDouble(), "°C", Origin.MEASURED, 0),
-                Measurement("Umidità", hum, "%", Origin.SIMULATED, 1),
-                Measurement("Batteria", battery.toDouble(), "%", Origin.MEASURED, 0),
+                Measurement(tr("Temperatura", "Temperature"), temp.toDouble(), "°C", Origin.MEASURED, 0),
+                Measurement(tr("Umidità", "Humidity"), hum, "%", Origin.SIMULATED, 1),
+                Measurement(tr("Batteria", "Battery"), battery.toDouble(), "%", Origin.MEASURED, 0),
             ),
-            listOf("Struttura semplificata dall'app Flipper: mancano il contatore e gli oggetti a 16 bit del vero MiBeacon."), true,
+            listOf(tr("Struttura semplificata dall'app Flipper: mancano il contatore e gli oggetti a 16 bit del vero MiBeacon.", "Structure simplified by the Flipper app: the counter and the 16-bit objects of the real MiBeacon are missing.")), true,
         )
     }
 
@@ -300,17 +305,17 @@ object BeaconDecoder {
         return DecodedBeacon(
             BeaconFormat.OEPL,
             listOf(
-                ByteField(o + 2, 1, "Versione", "2", "Versione del formato di advertising."),
-                ByteField(o + 3, 2, "Hardware", "0x%04X".format(Bytes.u16le(d, 3)), "Tipo di etichetta elettronica.", sim),
-                ByteField(o + 5, 2, "Firmware", "0x%04X".format(Bytes.u16le(d, 5)), "Versione del firmware.", sim),
-                ByteField(o + 7, 2, "Funzioni", "0x%04X".format(Bytes.u16le(d, 7)), "Funzioni disponibili.", sim),
-                ByteField(o + 9, 2, "Tensione batteria", "$mv mV", "Un'unità vale 1 mV.", Origin.MEASURED),
-                ByteField(o + 11, 1, "Temperatura", "$temp °C", "Gradi interi con segno.", Origin.MEASURED),
-                ByteField(o + 12, 1, "Contatore", "${Bytes.u8(d, 12)}", "Aumenta a ogni aggiornamento.", sim),
+                ByteField(o + 2, 1, tr("Versione", "Version"), "2", tr("Versione del formato di advertising.", "Version of the advertising format.")),
+                ByteField(o + 3, 2, "Hardware", "0x%04X".format(Bytes.u16le(d, 3)), tr("Tipo di etichetta elettronica.", "Type of electronic label."), sim),
+                ByteField(o + 5, 2, "Firmware", "0x%04X".format(Bytes.u16le(d, 5)), tr("Versione del firmware.", "Firmware version."), sim),
+                ByteField(o + 7, 2, tr("Funzioni", "Capabilities"), "0x%04X".format(Bytes.u16le(d, 7)), tr("Funzioni disponibili.", "Available capabilities."), sim),
+                ByteField(o + 9, 2, tr("Tensione batteria", "Battery voltage"), "$mv mV", tr("Un'unità vale 1 mV.", "One unit is 1 mV."), Origin.MEASURED),
+                ByteField(o + 11, 1, tr("Temperatura", "Temperature"), "$temp °C", tr("Gradi interi con segno.", "Signed whole degrees."), Origin.MEASURED),
+                ByteField(o + 12, 1, tr("Contatore", "Counter"), "${Bytes.u8(d, 12)}", tr("Aumenta a ogni aggiornamento.", "Increases at every update."), sim),
             ),
             listOf(
-                Measurement("Tensione batteria", mv / 1000.0, "V", Origin.MEASURED, 3),
-                Measurement("Temperatura", temp.toDouble(), "°C", Origin.MEASURED, 0),
+                Measurement(tr("Tensione batteria", "Battery voltage"), mv / 1000.0, "V", Origin.MEASURED, 3),
+                Measurement(tr("Temperatura", "Temperature"), temp.toDouble(), "°C", Origin.MEASURED, 0),
             ),
             emptyList(), flipperName,
         )

@@ -3,6 +3,7 @@ package app.radiolab.data
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import app.radiolab.core.tr
 import app.radiolab.ui.FileService
 import app.radiolab.ui.ImportedFile
 import java.io.IOException
@@ -44,7 +45,7 @@ class AndroidFiles(private val context: Context, private val scope: CoroutineSco
                     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(content.toByteArray(Charsets.UTF_8)) } != null
                 } catch (_: IOException) { false } catch (_: SecurityException) { false }
             }
-            say(if (ok) "File salvato" else "Non è stato possibile scrivere il file")
+            say(if (ok) tr("File salvato", "File saved") else tr("Non è stato possibile scrivere il file", "The file could not be written"))
         }
     }
 
@@ -71,9 +72,9 @@ class AndroidFiles(private val context: Context, private val scope: CoroutineSco
                 }
                 imported.value = file
             } catch (_: IOException) {
-                say("Non è stato possibile leggere il file (massimo 20 MB)")
+                say(tr("Non è stato possibile leggere il file (massimo 20 MB)", "The file could not be read (20 MB at most)"))
             } catch (_: SecurityException) {
-                say("L'altra app non ha concesso l'accesso al file")
+                say(tr("L'altra app non ha concesso l'accesso al file", "The other app did not grant access to the file"))
             }
         }
     }

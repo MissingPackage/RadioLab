@@ -1,5 +1,6 @@
 package app.radiolab.core.dsp
 
+import app.radiolab.core.Tr
 import java.util.Random
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,7 +19,11 @@ enum class Modulation(val label: String, val bitsPerSymbol: Int) {
     QPSK("QPSK", 2),
 }
 
-enum class PulseShape(val label: String) { RECT("Rettangolare"), RRC("Radice di coseno rialzato") }
+enum class PulseShape(label: Tr) {
+    RECT(Tr("Rettangolare", "Rectangular")), RRC(Tr("Radice di coseno rialzato", "Root raised cosine"));
+
+    val label: String by label
+}
 
 data class LinkParams(
     val modulation: Modulation = Modulation.OOK,

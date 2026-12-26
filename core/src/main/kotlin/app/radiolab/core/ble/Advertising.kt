@@ -1,10 +1,16 @@
 package app.radiolab.core.ble
 
+import app.radiolab.core.I18n
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
+
 /** Origin of a value shown to the user. */
-enum class Origin(val label: String) {
-    MEASURED("misurato"),
-    SIMULATED("simulato"),
-    DECLARED("dichiarato"),
+enum class Origin(label: Tr) {
+    MEASURED(Tr("misurato", "measured")),
+    SIMULATED(Tr("simulato", "simulated")),
+    DECLARED(Tr("dichiarato", "declared"));
+
+    val label: String by label
 }
 
 /** Run of bytes with a meaning of its own. [offset] is absolute within the packet. */
@@ -17,7 +23,7 @@ class Measurement(
     val name: String, val value: Double, val unit: String, val origin: Origin, val decimals: Int = 2,
 ) {
     val formatted: String
-        get() = String.format(java.util.Locale.ITALY, "%.${decimals}f", value) + if (unit.isEmpty()) "" else " $unit"
+        get() = String.format(I18n.locale, "%.${decimals}f", value) + if (unit.isEmpty()) "" else " $unit"
 }
 
 /** AD structure: length, type and data. [offset] points to the length byte. */
@@ -35,32 +41,32 @@ object AdTypes {
     const val MANUFACTURER = 0xFF
 
     fun flagNames(flags: Int): List<String> =
-        listOf("LE Limited Discoverable", "LE General Discoverable", "BR/EDR non supportato", "LE e BR/EDR insieme (controller)", "LE e BR/EDR insieme (host)")
+        listOf("LE Limited Discoverable", "LE General Discoverable", tr("BR/EDR non supportato", "BR/EDR not supported"), tr("LE e BR/EDR insieme (controller)", "LE and BR/EDR together (controller)"), tr("LE e BR/EDR insieme (host)", "LE and BR/EDR together (host)"))
             .filterIndexed { i, _ -> (flags shr i) and 1 == 1 }
 
     fun name(type: Int): String = when (type) {
         0x01 -> "Flags"
-        0x02 -> "UUID a 16 bit (elenco parziale)"
-        0x03 -> "UUID a 16 bit (elenco completo)"
-        0x04 -> "UUID a 32 bit (elenco parziale)"
-        0x05 -> "UUID a 32 bit (elenco completo)"
-        0x06 -> "UUID a 128 bit (elenco parziale)"
-        0x07 -> "UUID a 128 bit (elenco completo)"
-        0x08 -> "Nome abbreviato"
-        0x09 -> "Nome completo"
-        0x0A -> "Potenza di trasmissione"
-        0x12 -> "Intervallo di connessione consigliato"
-        0x14 -> "Servizi richiesti (16 bit)"
-        0x15 -> "Servizi richiesti (128 bit)"
-        0x16 -> "Dati di servizio (UUID a 16 bit)"
-        0x19 -> "Aspetto del dispositivo"
-        0x1A -> "Intervallo di advertising"
-        0x20 -> "Dati di servizio (UUID a 32 bit)"
-        0x21 -> "Dati di servizio (UUID a 128 bit)"
+        0x02 -> tr("UUID a 16 bit (elenco parziale)", "16-bit UUIDs (incomplete list)")
+        0x03 -> tr("UUID a 16 bit (elenco completo)", "16-bit UUIDs (complete list)")
+        0x04 -> tr("UUID a 32 bit (elenco parziale)", "32-bit UUIDs (incomplete list)")
+        0x05 -> tr("UUID a 32 bit (elenco completo)", "32-bit UUIDs (complete list)")
+        0x06 -> tr("UUID a 128 bit (elenco parziale)", "128-bit UUIDs (incomplete list)")
+        0x07 -> tr("UUID a 128 bit (elenco completo)", "128-bit UUIDs (complete list)")
+        0x08 -> tr("Nome abbreviato", "Shortened name")
+        0x09 -> tr("Nome completo", "Complete name")
+        0x0A -> tr("Potenza di trasmissione", "Transmission power")
+        0x12 -> tr("Intervallo di connessione consigliato", "Suggested connection interval")
+        0x14 -> tr("Servizi richiesti (16 bit)", "Requested services (16 bit)")
+        0x15 -> tr("Servizi richiesti (128 bit)", "Requested services (128 bit)")
+        0x16 -> tr("Dati di servizio (UUID a 16 bit)", "Service data (16-bit UUID)")
+        0x19 -> tr("Aspetto del dispositivo", "Device appearance")
+        0x1A -> tr("Intervallo di advertising", "Advertising interval")
+        0x20 -> tr("Dati di servizio (UUID a 32 bit)", "Service data (32-bit UUID)")
+        0x21 -> tr("Dati di servizio (UUID a 128 bit)", "Service data (128-bit UUID)")
         0x24 -> "URI"
         0x2D -> "Broadcast Name"
-        0xFF -> "Dati del produttore"
-        else -> "Tipo 0x%02X".format(type)
+        0xFF -> tr("Dati del produttore", "Manufacturer data")
+        else -> tr("Tipo 0x%02X", "Type 0x%02X").format(type)
     }
 }
 
@@ -103,7 +109,11 @@ object Bytes {
     }
 }
 
-enum class ServiceRole(val label: String) { OFFERED("offerto"), DATA("dati nel pacchetto"), REQUESTED("cercato") }
+enum class ServiceRole(label: Tr) {
+    OFFERED(Tr("offerto", "offered")), DATA(Tr("dati nel pacchetto", "data in the packet")), REQUESTED(Tr("cercato", "requested"));
+
+    val label: String by label
+}
 
 class ServiceRecord(val uuid: String, val role: ServiceRole)
 
@@ -174,7 +184,7 @@ object AdParser {
             val length = Bytes.u8(raw, i)
             if (length == 0) break
             if (i + length >= raw.size) {
-                error = "La struttura al byte $i dichiara $length byte, ma ne restano ${raw.size - i - 1}."
+                error = tr("La struttura al byte $i dichiara $length byte, ma ne restano ${raw.size - i - 1}.", "The structure at byte $i declares $length bytes, but only ${raw.size - i - 1} are left.")
                 break
             }
             out += AdStructure(i, Bytes.u8(raw, i + 1), raw.copyOfRange(i + 2, i + 1 + length))
@@ -186,8 +196,8 @@ object AdParser {
     /** Byte-by-byte explanation of generic structures; known formats refine it. */
     fun describe(packet: AdPacket): List<ByteField> = packet.structures.flatMap { s ->
         listOf(
-            ByteField(s.offset, 1, "Lunghezza", "${s.data.size + 1} byte", "Quanti byte seguono in questa struttura, compreso quello del tipo."),
-            ByteField(s.offset + 1, 1, "Tipo AD", s.typeName, "Dice come leggere i dati che seguono. I codici sono assegnati dal Bluetooth SIG."),
+            ByteField(s.offset, 1, tr("Lunghezza", "Length"), tr("${s.data.size + 1} byte", "${s.data.size + 1} bytes"), tr("Quanti byte seguono in questa struttura, compreso quello del tipo.", "How many bytes follow in this structure, including the type one.")),
+            ByteField(s.offset + 1, 1, tr("Tipo AD", "AD type"), s.typeName, tr("Dice come leggere i dati che seguono. I codici sono assegnati dal Bluetooth SIG.", "Tells how to read the data that follows. The codes are assigned by the Bluetooth SIG.")),
         ) + dataField(s)
     }
 
@@ -198,31 +208,31 @@ object AdParser {
             AdTypes.FLAGS -> {
                 val f = Bytes.u8(s.data, 0)
                 val names = AdTypes.flagNames(f)
-                listOf(ByteField(o, s.data.size, "Flags", "0x%02X".format(f), "Bit attivi: " + names.joinToString().ifEmpty { "nessuno" } + "."))
+                listOf(ByteField(o, s.data.size, "Flags", "0x%02X".format(f), tr("Bit attivi: ", "Bits set: ") + names.joinToString().ifEmpty { tr("nessuno", "none") } + "."))
             }
             AdTypes.COMPLETE_NAME, AdTypes.SHORT_NAME ->
-                listOf(ByteField(o, s.data.size, "Nome", String(s.data, Charsets.UTF_8), "Nome del dispositivo in UTF-8, un byte per ogni carattere semplice."))
+                listOf(ByteField(o, s.data.size, tr("Nome", "Name"), String(s.data, Charsets.UTF_8), tr("Nome del dispositivo in UTF-8, un byte per ogni carattere semplice.", "Device name in UTF-8, one byte per plain character.")))
             AdTypes.TX_POWER ->
-                listOf(ByteField(o, 1, "Potenza TX", "${s.data[0]} dBm", "Potenza dichiarata dal trasmettitore, intero con segno."))
+                listOf(ByteField(o, 1, tr("Potenza TX", "TX power"), "${s.data[0]} dBm", tr("Potenza dichiarata dal trasmettitore, intero con segno.", "Power declared by the transmitter, signed integer.")))
             0x02, 0x03 -> (0 until s.data.size / 2).map {
                 val u = Bytes.u16le(s.data, 2 * it)
-                ByteField(o + 2 * it, 2, "UUID servizio", "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), "UUID a 16 bit, byte meno significativo per primo.")
+                ByteField(o + 2 * it, 2, tr("UUID servizio", "Service UUID"), "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), tr("UUID a 16 bit, byte meno significativo per primo.", "16-bit UUID, least significant byte first."))
             }
             AdTypes.SERVICE_DATA_16 -> if (s.data.size < 2) emptyList() else {
                 val u = Bytes.u16le(s.data, 0)
                 listOfNotNull(
-                    ByteField(o, 2, "UUID servizio", "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), "Identifica chi ha definito il formato dei dati. Byte meno significativo per primo."),
-                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, "Dati di servizio", "${s.data.size - 2} byte", "Contenuto definito dal servizio.") else null,
+                    ByteField(o, 2, tr("UUID servizio", "Service UUID"), "0x%04X %s".format(u, KnownUuids.short(u) ?: "").trim(), tr("Identifica chi ha definito il formato dei dati. Byte meno significativo per primo.", "Identifies who defined the data format. Least significant byte first.")),
+                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, tr("Dati di servizio", "Service data"), tr("${s.data.size - 2} byte", "${s.data.size - 2} bytes"), tr("Contenuto definito dal servizio.", "Content defined by the service.")) else null,
                 )
             }
             AdTypes.MANUFACTURER -> if (s.data.size < 2) emptyList() else {
                 val c = Bytes.u16le(s.data, 0)
                 listOfNotNull(
-                    ByteField(o, 2, "ID azienda", "0x%04X %s".format(c, KnownUuids.company(c) ?: "").trim(), "Codice assegnato dal Bluetooth SIG, byte meno significativo per primo."),
-                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, "Dati proprietari", "${s.data.size - 2} byte", "Il formato è deciso dal produttore e spesso non è documentato.") else null,
+                    ByteField(o, 2, tr("ID azienda", "Company ID"), "0x%04X %s".format(c, KnownUuids.company(c) ?: "").trim(), tr("Codice assegnato dal Bluetooth SIG, byte meno significativo per primo.", "Code assigned by the Bluetooth SIG, least significant byte first.")),
+                    if (s.data.size > 2) ByteField(o + 2, s.data.size - 2, tr("Dati proprietari", "Proprietary data"), tr("${s.data.size - 2} byte", "${s.data.size - 2} bytes"), tr("Il formato è deciso dal produttore e spesso non è documentato.", "The format is decided by the manufacturer and is often undocumented.")) else null,
                 )
             }
-            else -> listOf(ByteField(o, s.data.size, s.typeName, Bytes.hex(s.data), "Contenuto grezzo."))
+            else -> listOf(ByteField(o, s.data.size, s.typeName, Bytes.hex(s.data), tr("Contenuto grezzo.", "Content")))
         }
     }
 }
@@ -243,7 +253,7 @@ object KnownUuids {
         0x180F -> "Battery"
         0x1812 -> "HID"
         0x181A -> "Environmental Sensing"
-        0x181C -> "User Data (usato da BTHome V1)"
+        0x181C -> tr("User Data (usato da BTHome V1)", "User Data (used by BTHome V1)")
         0xFCD2 -> "BTHome V2"
         0xFE95 -> "Xiaomi"
         0xFEAA -> "Eddystone"
@@ -275,8 +285,8 @@ object KnownUuids {
         0x0075 -> "Samsung"
         0x00E0 -> "Google"
         0x02E5 -> "Espressif"
-        0x1337 -> "OpenEPaperLink (non ufficiale)"
-        0xFFFF -> "Uso interno / prove"
+        0x1337 -> tr("OpenEPaperLink (non ufficiale)", "OpenEPaperLink (unofficial)")
+        0xFFFF -> tr("Uso interno / prove", "Internal use / tests")
         else -> companies[id]
     }
 

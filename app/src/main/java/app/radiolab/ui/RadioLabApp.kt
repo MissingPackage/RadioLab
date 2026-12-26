@@ -28,7 +28,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +42,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.radiolab.core.I18n
+import app.radiolab.core.Tr
+import app.radiolab.core.tr
 import app.radiolab.ui.archive.ArchiveScreen
 import app.radiolab.ui.archive.InfoScreen
 import app.radiolab.ui.ble.BleScreen
@@ -60,15 +65,22 @@ import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LabIcons
 import kotlinx.coroutines.delay
 
-enum class Place(val label: String, val title: String, val icon: ImageVector) {
-    COURSE("Corso", "Corso", LabIcons.Course),
-    BLE("BLE", "Laboratorio BLE", LabIcons.Ble),
-    SIGNALS("Segnali", "Segnali e DSP", LabIcons.Signals),
-    SUB_GHZ("Sub-GHz", "Laboratorio Sub-GHz", LabIcons.SubGhz),
-    STATS("Statistica", "Esperimenti statistici", LabIcons.Stats),
+enum class Place(label: Tr, title: Tr, val icon: ImageVector) {
+    COURSE(Tr("Corso", "Course"), Tr("Corso", "Course"), LabIcons.Course),
+    BLE(Tr("BLE"), Tr("Laboratorio BLE", "BLE lab"), LabIcons.Ble),
+    SIGNALS(Tr("Segnali", "Signals"), Tr("Segnali e DSP", "Signals and DSP"), LabIcons.Signals),
+    SUB_GHZ(Tr("Sub-GHz"), Tr("Laboratorio Sub-GHz", "Sub-GHz lab"), LabIcons.SubGhz),
+    STATS(Tr("Statistica", "Statistics"), Tr("Esperimenti statistici", "Statistical experiments"), LabIcons.Stats),;
+
+    val label: String by label
+    val title: String by title
 }
 
-enum class Overlay(val title: String) { ARCHIVE("Archivio degli esperimenti"), INFO("Limiti e informazioni") }
+enum class Overlay(title: Tr) {
+    ARCHIVE(Tr("Archivio degli esperimenti", "Experiment archive")), INFO(Tr("Limiti e informazioni", "Limits and information"));
+
+    val title: String by title
+}
 
 /** All UI state: it survives screen changes and unfolding the device. */
 @Stable
@@ -88,6 +100,9 @@ class AppState {
         place = p
     }
 
+    /** Texts kept in the state, and not read from the interface, are replaced here. */
+    fun languageChanged() = ble.languageChanged()
+
     val canGoBack: Boolean get() = overlay != null || (place == Place.COURSE && course.open != null) ||
         (place == Place.BLE && ble.selected != null) || place != Place.COURSE
 
@@ -103,28 +118,40 @@ class AppState {
 
 @Composable
 fun RadioLabApp(state: AppState, services: Services, version: String, backHandler: @Composable (enabled: Boolean, onBack: () -> Unit) -> Unit) {
-    CompositionLocalProvider(LocalServices provides services) {
+    var language by remember { mutableStateOf(I18n.language) }
+    val switch = LanguageSwitch(language) {
+        I18n.language = it
+        services.preferences.set(Preferences.LANGUAGE, it.code)
+        state.languageChanged()
+        language = it
+    }
+    CompositionLocalProvider(LocalServices provides services, LocalLanguage provides switch) {
         backHandler(state.canGoBack) { state.back() }
         PeripheralDriver(state.ble, services)
         SessionRecorder(state.ble.experiment, services)
         SubFileReceiver(state.subGhz) { state.overlay = null; state.place = Place.SUB_GHZ }
-        BoxWithConstraints(Modifier.fillMaxSize().background(Lab.Background)) {
-            val rail = maxWidth >= 600.dp
-            if (rail) Row(Modifier.fillMaxSize()) {
-                Rail(state)
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    TopBar(state, actions = false)
-                    Box(Modifier.weight(1f)) { Content(state, version) }
-                }
-            } else Column(Modifier.fillMaxSize()) {
-                TopBar(state, actions = true)
-                Box(Modifier.weight(1f)) { Content(state, version) }
-                BottomBar(state)
-            }
-            Message(Modifier.align(Alignment.BottomCenter).padding(bottom = if (rail) 16.dp else 80.dp))
-        }
+        // Nothing on the screen observes the language: it is rebuilt from scratch instead.
+        key(language) { Frame(state, version) }
     }
 }
+
+@Composable
+private fun Frame(state: AppState, version: String) =
+    BoxWithConstraints(Modifier.fillMaxSize().background(Lab.Background)) {
+        val rail = maxWidth >= 600.dp
+        if (rail) Row(Modifier.fillMaxSize()) {
+            Rail(state)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
+                TopBar(state, actions = false)
+                Box(Modifier.weight(1f)) { Content(state, version) }
+            }
+        } else Column(Modifier.fillMaxSize()) {
+            TopBar(state, actions = true)
+            Box(Modifier.weight(1f)) { Content(state, version) }
+            BottomBar(state)
+        }
+        Message(Modifier.align(Alignment.BottomCenter).padding(bottom = if (rail) 16.dp else 80.dp))
+    }
 
 @Composable
 private fun Content(state: AppState, version: String) {
@@ -146,7 +173,7 @@ private fun TopBar(state: AppState, actions: Boolean) {
     val lesson = state.course.open?.takeIf { state.place == Place.COURSE }?.let(Lessons::find)
     val title = state.overlay?.title ?: lesson?.title ?: state.place.title
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (state.overlay != null || lesson != null) IconAction(LabIcons.Back, "Indietro") { state.back() } else Box(Modifier.width(12.dp))
+        if (state.overlay != null || lesson != null) IconAction(LabIcons.Back, tr("Indietro", "Back")) { state.back() } else Box(Modifier.width(12.dp))
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (actions && state.overlay == null) {
             IconAction(LabIcons.Archive, Overlay.ARCHIVE.title) { state.overlay = Overlay.ARCHIVE }
@@ -176,8 +203,8 @@ private fun Rail(state: AppState) = Column(
 ) {
     for (p in Place.values()) Destination(p.icon, p.label, state.overlay == null && state.place == p, Modifier.fillMaxWidth()) { state.go(p) }
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).height(1.dp).background(Lab.Line))
-    Destination(LabIcons.Archive, "Archivio", state.overlay == Overlay.ARCHIVE, Modifier.fillMaxWidth()) { state.overlay = Overlay.ARCHIVE }
-    Destination(LabIcons.Info, "Limiti", state.overlay == Overlay.INFO, Modifier.fillMaxWidth()) { state.overlay = Overlay.INFO }
+    Destination(LabIcons.Archive, tr("Archivio", "Archive"), state.overlay == Overlay.ARCHIVE, Modifier.fillMaxWidth()) { state.overlay = Overlay.ARCHIVE }
+    Destination(LabIcons.Info, tr("Limiti", "Limits"), state.overlay == Overlay.INFO, Modifier.fillMaxWidth()) { state.overlay = Overlay.INFO }
 }
 
 @Composable

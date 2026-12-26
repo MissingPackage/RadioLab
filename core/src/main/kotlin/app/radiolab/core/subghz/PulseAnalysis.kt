@@ -1,5 +1,6 @@
 package app.radiolab.core.subghz
 
+import app.radiolab.core.Tr
 import app.radiolab.core.stats.Cluster
 import app.radiolab.core.stats.Clustering
 import app.radiolab.core.stats.Descriptive
@@ -7,7 +8,11 @@ import app.radiolab.core.stats.Summary
 import kotlin.math.max
 import kotlin.math.min
 
-enum class PulseFilter(val label: String) { ALL("Tutti"), HIGH("Solo impulsi"), LOW("Solo pause") }
+enum class PulseFilter(label: Tr) {
+    ALL(Tr("Tutti", "All")), HIGH(Tr("Solo impulsi", "Pulses only")), LOW(Tr("Solo pause", "Gaps only"));
+
+    val label: String by label
+}
 
 class PulseGroup(val startIndex: Int, val endIndex: Int, val startMicros: Double, val durationMicros: Double) {
     val count: Int get() = endIndex - startIndex

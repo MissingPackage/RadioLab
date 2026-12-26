@@ -1,5 +1,6 @@
 package app.radiolab.core.dsp
 
+import app.radiolab.core.Tr
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -7,11 +8,13 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.sin
 
-enum class Window(val label: String) {
-    RECT("Rettangolare"),
-    HANN("Hann"),
-    HAMMING("Hamming"),
-    BLACKMAN("Blackman");
+enum class Window(label: Tr) {
+    RECT(Tr("Rettangolare", "Rectangular")),
+    HANN(Tr("Hann")),
+    HAMMING(Tr("Hamming")),
+    BLACKMAN(Tr("Blackman"));
+
+    val label: String by label
 
     fun coefficients(n: Int): DoubleArray {
         if (n == 1) return doubleArrayOf(1.0)
