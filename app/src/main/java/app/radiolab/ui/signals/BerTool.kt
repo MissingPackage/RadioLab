@@ -26,7 +26,7 @@ import app.radiolab.ui.plot.Axis
 import app.radiolab.ui.plot.Draw
 import app.radiolab.ui.plot.Plot
 import app.radiolab.ui.plot.Series
-import app.radiolab.ui.plot.compact
+import app.radiolab.core.plot.compact
 import app.radiolab.ui.theme.Lab
 import java.util.Random
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +103,7 @@ internal fun BerTool(s: SignalsState) {
                     }
                 }
                 Small(tr("Bit per punto", "Bits per point"))
-                ChipChoice(listOf(10_000, 100_000, 1_000_000), s.berBits, { "10" + app.radiolab.ui.plot.superscript(it.toString().length - 1) }) { if (!s.berRunning) s.berBits = it }
+                ChipChoice(listOf(10_000, 100_000, 1_000_000), s.berBits, { "10" + app.radiolab.core.plot.superscript(it.toString().length - 1) }) { if (!s.berRunning) s.berBits = it }
                 Small(tr("Livello di confidenza della banda", "Confidence level of the band"))
                 ChipChoice(listOf(0.90, 0.95, 0.99), s.berConfidence, { "${(it * 100).toInt()} %" }) { if (!s.berRunning) s.berConfidence = it }
                 SeedRow(s.berSeed) { if (!s.berRunning) s.berSeed = it }

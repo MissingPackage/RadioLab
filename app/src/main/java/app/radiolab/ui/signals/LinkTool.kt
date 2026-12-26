@@ -40,7 +40,7 @@ import app.radiolab.ui.plot.Heatmap
 import app.radiolab.ui.plot.Plot
 import app.radiolab.ui.plot.PlotState
 import app.radiolab.ui.plot.Series
-import app.radiolab.ui.plot.fixed
+import app.radiolab.core.plot.fixed
 import app.radiolab.ui.plot.rememberPlotState
 import app.radiolab.ui.theme.Lab
 import java.util.Random

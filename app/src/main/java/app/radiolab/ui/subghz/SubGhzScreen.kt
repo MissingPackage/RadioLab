@@ -52,8 +52,8 @@ import app.radiolab.ui.plot.Draw
 import app.radiolab.ui.plot.Guide
 import app.radiolab.ui.plot.Plot
 import app.radiolab.ui.plot.Series
-import app.radiolab.ui.plot.compact
-import app.radiolab.ui.plot.fixed
+import app.radiolab.core.plot.compact
+import app.radiolab.core.plot.fixed
 import app.radiolab.ui.theme.Lab
 import java.util.Random
 import kotlin.math.max

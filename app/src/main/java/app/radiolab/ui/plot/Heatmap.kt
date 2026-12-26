@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import app.radiolab.core.plot.compact
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LocalMono
 

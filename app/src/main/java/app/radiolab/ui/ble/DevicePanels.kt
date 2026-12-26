@@ -42,7 +42,7 @@ import app.radiolab.ui.components.Reading
 import app.radiolab.ui.components.SecondaryButton
 import app.radiolab.ui.components.Small
 import app.radiolab.ui.components.WrapRow
-import app.radiolab.ui.plot.fixed
+import app.radiolab.core.plot.fixed
 import app.radiolab.ui.theme.Lab
 import kotlin.math.roundToInt
 

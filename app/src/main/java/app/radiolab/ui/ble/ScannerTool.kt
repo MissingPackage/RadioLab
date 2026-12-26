@@ -64,7 +64,7 @@ import app.radiolab.ui.plot.Axis
 import app.radiolab.ui.plot.Draw
 import app.radiolab.ui.plot.Plot
 import app.radiolab.ui.plot.Series
-import app.radiolab.ui.plot.fixed
+import app.radiolab.core.plot.fixed
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LocalMono
 import java.text.SimpleDateFormat

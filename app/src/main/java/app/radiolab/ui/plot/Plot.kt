@@ -53,6 +53,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.radiolab.core.plot.compact
+import app.radiolab.core.plot.niceTicks
+import app.radiolab.core.plot.tickLabel
 import app.radiolab.core.tr
 import app.radiolab.ui.components.LabChip
 import app.radiolab.ui.components.WrapRow
