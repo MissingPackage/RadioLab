@@ -1,0 +1,745 @@
+# JavaScript API of the Flipper (JS SDK 1.0), described in our own words.
+#
+# module <name> [needs <module>, ...]   what follows can be reached through require("<name>")
+#        [feature <name>]               only some firmwares have it: doesSdkSupport(["<name>"]) tells
+# type <Name> [extends <Name>]          what follows belongs to the values of this type
+# fn <name>(<parameters>): <type>       a function; "?" marks what may be left out, "..." what may be repeated
+# value <name>: <type>                  a value
+# prop <name>: <type>                   an option of a view, for makeWith() and set()
+# - English | Italian                   description of the line above
+#   <parameter>: English | Italian      description of a parameter
+#
+# `python/tools/check_flipper_api.py` compares the names with the sources of a firmware.
+
+module (globals)
+- Always available, without require() | Sempre disponibili, senza require()
+fn print(...values: any): void
+- Writes a line on the screen of the Flipper, with a space after each value. RadioLab does not see it. | Scrive una riga sullo schermo del Flipper, con uno spazio dopo ogni valore. RadioLab non la vede.
+fn delay(ms: number): void
+- Waits. The script can be stopped with the Back key while it waits. | Aspetta. Durante l'attesa lo script si può fermare con il tasto Indietro.
+  ms: milliseconds | millisecondi
+fn require(module: string): any
+- Loads a module. Each module can be loaded only once in a script. | Carica un modulo. Ogni modulo si può caricare una volta sola in uno script.
+  module: such as "storage" or "gui/dialog" | per esempio "storage" o "gui/dialog"
+fn load(path: string, scope?: object): any
+- Runs another script and returns the value of its last expression. | Esegue un altro script e restituisce il valore della sua ultima espressione.
+  path: such as __dirname + "/other.js" | per esempio __dirname + "/altro.js"
+  scope: object that receives the names defined by the other script | oggetto che riceve i nomi definiti dall'altro script
+fn die(message: string): void
+- Ends the script with an error message. | Termina lo script con un messaggio di errore.
+fn parseInt(text: string, base?: number): number
+- Reads an integer from a text. | Legge un numero intero da un testo.
+  base: 10 if left out, 16 for hexadecimal | 10 se manca, 16 per l'esadecimale
+fn chr(code: number): string
+- The character with this code, from 0 to 255. | Il carattere con questo codice, da 0 a 255.
+fn isNaN(value: any): boolean
+- True if the value is not a number. NaN === NaN is false. | Vero se il valore non è un numero. NaN === NaN è falso.
+fn gc(full: boolean): void
+- Frees the memory of the values no longer in use. | Libera la memoria dei valori non più usati.
+fn Uint8Array(data: any): Uint8Array
+- Bytes from 0 to 255, from a list, a length or an ArrayBuffer. Written without "new". | Byte da 0 a 255, da una lista, una lunghezza o un ArrayBuffer. Si scrive senza "new".
+fn Int8Array(data: any): Uint8Array
+- Whole numbers of 8 bits with sign. | Interi di 8 bit con segno.
+fn Uint16Array(data: any): Uint8Array
+- Whole numbers of 16 bits without sign. | Interi di 16 bit senza segno.
+fn Int16Array(data: any): Uint8Array
+- Whole numbers of 16 bits with sign. | Interi di 16 bit con segno.
+fn Uint32Array(data: any): Uint8Array
+- Whole numbers of 32 bits without sign. | Interi di 32 bit senza segno.
+fn Int32Array(data: any): Uint8Array
+- Whole numbers of 32 bits with sign. | Interi di 32 bit con segno.
+fn ArrayBuffer(data?: any): ArrayBuffer
+- A block of bytes, to be read through a Uint8Array. | Un blocco di byte, da leggere attraverso un Uint8Array.
+fn isSdkCompatible(major: number, minor: number): boolean
+- True if the firmware offers this version of the JavaScript SDK. | Vero se il firmware offre questa versione dell'SDK JavaScript.
+fn checkSdkCompatibility(major: number, minor: number): void
+- If the version does not match, asks on the Flipper whether to go on. | Se la versione non corrisponde, chiede sul Flipper se continuare.
+fn sdkCompatibilityStatus(major: number, minor: number): string
+- "compatible", "firmwareTooOld" or "firmwareTooNew". | "compatible", "firmwareTooOld" o "firmwareTooNew".
+fn doesSdkSupport(features: array): boolean
+- True if the firmware has all these optional features, such as ["blebeacon"]. | Vero se il firmware ha tutte queste funzioni facoltative, per esempio ["blebeacon"].
+fn checkSdkFeatures(features: array): void
+- If a feature is missing, asks on the Flipper whether to go on. | Se manca una funzione, chiede sul Flipper se continuare.
+value console: Console
+- Messages for the serial log of the Flipper, not for its screen. | Messaggi per il registro seriale del Flipper, non per il suo schermo.
+value __filename: string
+- Path of this script on the Flipper. | Percorso di questo script sul Flipper.
+value __dirname: string
+- Folder of this script on the Flipper. | Cartella di questo script sul Flipper.
+value NaN: number
+- Result of a calculation without a numeric result. Compare with isNaN(). | Risultato di un calcolo senza risultato numerico. Si confronta con isNaN().
+value Object: ObjectTools
+- Only Object.create() exists. | Esiste soltanto Object.create().
+fn ffi_address(name: string): any
+- Address of a function of the firmware, for ffi(). | Indirizzo di una funzione del firmware, per ffi().
+fn ffi(signature: string): any
+- Calls C functions directly. A mistake can freeze the Flipper: prefer the modules. | Chiama direttamente funzioni in C. Un errore può bloccare il Flipper: meglio i moduli.
+
+module badusb
+- The Flipper as a USB keyboard. Use it only with your own computer. | Il Flipper come tastiera USB. Da usare solo con il proprio computer.
+fn setup(settings?: object): void
+- Switches the USB port to keyboard: a serial connection over USB is interrupted. | Trasforma la porta USB in tastiera: un collegamento seriale via USB si interrompe.
+  settings: { vid, pid, mfrName, prodName, layoutPath } | { vid, pid, mfrName, prodName, layoutPath }
+fn isConnected(): boolean
+- True when the computer has recognised the keyboard. | Vero quando il computer ha riconosciuto la tastiera.
+fn press(...keys: any): void
+- Presses the keys together and releases them, for example press("CTRL", "c"). | Preme i tasti insieme e li rilascia, per esempio press("CTRL", "c").
+  keys: one key, with CTRL, SHIFT, ALT or GUI if needed | un tasto, con CTRL, SHIFT, ALT o GUI se serve
+fn hold(...keys: any): void
+- Presses the keys without releasing them. | Preme i tasti senza rilasciarli.
+fn release(...keys: any): void
+- Releases the keys held down. | Rilascia i tasti tenuti premuti.
+fn print(text: string, delay?: number): void
+- Types a text. | Scrive un testo.
+  delay: milliseconds between keys | millisecondi tra un tasto e l'altro
+fn println(text: string, delay?: number): void
+- Types a text and presses Enter. | Scrive un testo e preme Invio.
+fn altPrint(text: string, delay?: number): void
+- Types with Alt and the numeric keypad: works on Windows only, with any layout. | Scrive con Alt e il tastierino numerico: funziona solo su Windows, con qualunque disposizione dei tasti.
+fn altPrintln(text: string, delay?: number): void
+- Like altPrint(), then Enter. | Come altPrint(), poi Invio.
+fn quit(): void
+- Gives the USB port back. | Restituisce la porta USB.
+
+module blebeacon feature blebeacon
+- Transmits Bluetooth advertisements that you write byte by byte, next to the ordinary Bluetooth. The state from before the script comes back when it ends, unless keepAlive(true) was called. | Trasmette annunci Bluetooth scritti byte per byte, accanto al Bluetooth normale. Alla fine dello script torna lo stato di prima, a meno di keepAlive(true).
+fn isActive(): boolean
+- True while the beacon transmits. | Vero mentre il beacon trasmette.
+fn setConfig(mac: Uint8Array, power?: number, minInterval?: number, maxInterval?: number): void
+- Chooses address, power and interval. Stop the beacon first. | Sceglie indirizzo, potenza e intervallo. Prima va fermato il beacon.
+  mac: six bytes. If the two high bits of the first byte are set (0xC0 or more) it is a random static address, right for an experiment | sei byte. Se i due bit alti del primo byte sono a uno (0xC0 o più) è un indirizzo casuale statico, adatto a un esperimento
+  power: position in a table, not dBm: 0x00 is nominally -40 dBm, 0x19 is 0 dBm (the default), 0x1F is +6 dBm | posizione in una tabella, non dBm: 0x00 vale nominalmente -40 dBm, 0x19 vale 0 dBm (se manca), 0x1F vale +6 dBm
+  minInterval: milliseconds, at least 20 and at most 255: larger numbers do not fit and wrap around. 50 if left out | millisecondi, almeno 20 e al massimo 255: i numeri più grandi non ci stanno e ripartono da zero. 50 se manca
+  maxInterval: milliseconds, not less than minInterval, at most 255. 150 if left out | millisecondi, non meno di minInterval, al massimo 255. 150 se manca
+fn setData(data: Uint8Array): void
+- The bytes to transmit: at most 31, as length, type and content of each part. | I byte da trasmettere: al massimo 31, come lunghezza, tipo e contenuto di ogni parte.
+fn start(): void
+- Starts transmitting. | Comincia a trasmettere.
+fn stop(): void
+- Stops transmitting. | Smette di trasmettere.
+fn keepAlive(keep: boolean): void
+- With true the beacon goes on after the end of the script. | Con true il beacon continua dopo la fine dello script.
+
+module event_loop
+- Waits for events, such as timers and keys, and calls your functions. gpio and gui need it. | Aspetta eventi, come timer e tasti, e chiama le tue funzioni. Serve a gpio e gui.
+fn subscribe(event: Contract, callback: function, ...args: any): Subscription
+- Calls the function at every event. The function sees only its own arguments: pass here everything it uses. | Chiama la funzione a ogni evento. La funzione vede soltanto i propri argomenti: qui va passato tutto quello che usa.
+  event: from timer(), queue(), pin.interrupt() or a view | da timer(), queue(), pin.interrupt() o da una vista
+  callback: function (subscription, item, ...args). If it returns a list, those are the args of the next call | function (iscrizione, valore, ...args). Se restituisce una lista, quelli sono gli args della chiamata successiva
+fn run(): void
+- Waits for events until stop() is called. | Aspetta eventi finché non si chiama stop().
+fn stop(): void
+- Ends run(). | Termina run().
+fn timer(mode: "oneshot"|"periodic", interval: number): Contract
+- An event after a time, once or repeatedly. | Un evento dopo un tempo, una volta o di continuo.
+  interval: milliseconds, more than 0 | millisecondi, più di 0
+fn queue(length: number): Queue
+- A queue of messages, which are also events. | Una coda di messaggi, che sono anche eventi.
+  length: how many messages may wait | quanti messaggi possono aspettare
+
+module flipper
+- Information about this Flipper. | Informazioni su questo Flipper.
+fn getModel(): string
+- Name of the model. | Nome del modello.
+fn getName(): string
+- Name of the dolphin, which is also in the Bluetooth name. | Nome del delfino, che compare anche nel nome Bluetooth.
+fn getBatteryCharge(): number
+- Charge of the battery, in percent. | Carica della batteria, in percentuale.
+value firmwareVendor: string
+- Who made the firmware. | Chi ha fatto il firmware.
+value jsSdkVersion: array
+- Version of the JavaScript SDK, as [major, minor]. | Versione dell'SDK JavaScript, come [maggiore, minore].
+
+module gpio needs event_loop
+- The pins on the top edge. They work at 3.3 V: check the wiring before powering anything. | I piedini sul bordo superiore. Lavorano a 3,3 V: controlla i collegamenti prima di dare corrente.
+fn get(pin: any): Pin
+- A pin, by name or by number. | Un piedino, per nome o per numero.
+  pin: "pa7", "pa6", "pa4", "pb3", "pb2", "pc3", "pc1", "pc0" or the number printed on the case | "pa7", "pa6", "pa4", "pb3", "pb2", "pc3", "pc1", "pc0" o il numero stampato sulla scocca
+
+module gui needs event_loop
+- Screens on the Flipper. Create the views, subscribe to their events, then eventLoop.run(). | Schermate sul Flipper. Si creano le viste, ci si iscrive ai loro eventi, poi eventLoop.run().
+value viewDispatcher: ViewDispatcher
+- Shows one view at a time and tells when Back is pressed. | Mostra una vista per volta e avvisa quando si preme Indietro.
+
+module gui/button_menu needs gui
+- A vertical list of buttons. | Una lista verticale di pulsanti.
+fn make(): ButtonMenu
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props, children?: array): ButtonMenu
+- A view with these options. | Una vista con queste opzioni.
+  children: { type: "common" or "control", label } | { type: "common" o "control", label }
+
+module gui/button_panel needs gui
+- Buttons with icons on a grid. | Pulsanti con icone su una griglia.
+fn make(): ButtonPanel
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props, children?: array): ButtonPanel
+- A view with these options. | Una vista con queste opzioni.
+  children: buttons, labels and icons, each with its position | pulsanti, scritte e icone, ciascuno con la sua posizione
+
+module gui/byte_input needs gui
+- Keyboard for bytes in hexadecimal. | Tastiera per byte in esadecimale.
+fn make(): ByteInput
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): ByteInput
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/dialog needs gui
+- A message with up to three buttons. | Un messaggio con al massimo tre pulsanti.
+fn make(): Dialog
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): Dialog
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/empty_screen needs gui
+- A blank screen. | Una schermata vuota.
+fn make(): View
+- The view. | La vista.
+
+module gui/file_picker needs gui
+- Lets the user choose a file. | Fa scegliere un file.
+fn pickFile(folder: string, extension: string): string
+- Opens the choice and waits. Gives undefined if the user goes back. | Apre la scelta e aspetta. Dà undefined se si torna indietro.
+  extension: such as ".sub", or "*" for all | per esempio ".sub", o "*" per tutte
+
+module gui/icon needs gui
+- Icons for the views. | Icone per le viste.
+fn getBuiltin(name: string): Icon
+- An icon of the firmware, such as "js_script_10px". | Un'icona del firmware, per esempio "js_script_10px".
+fn loadFxbm(path: string): Icon
+- An icon from a .fxbm file. | Un'icona da un file .fxbm.
+
+module gui/loading needs gui
+- An hourglass. | Una clessidra.
+fn make(): View
+- The view. | La vista.
+
+module gui/menu needs gui
+- A menu with icons, like the main one. | Un menu con icone, come quello principale.
+fn make(): Menu
+- An empty view, to be filled with addChild(). | Una vista vuota, da riempire con addChild().
+fn makeWith(props: props, children?: array): Menu
+- A view with these children. | Una vista con questi elementi.
+  children: { icon, label } | { icon, label }
+
+module gui/number_input needs gui
+- Keyboard for a whole number. | Tastiera per un numero intero.
+fn make(): NumberInput
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): NumberInput
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/popup needs gui
+- A message that ends by itself after a time. | Un messaggio che finisce da solo dopo un tempo.
+fn make(): Popup
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): Popup
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/submenu needs gui
+- A list of choices. | Una lista di scelte.
+fn make(): Submenu
+- An empty view, to be filled with set() and addChild(). | Una vista vuota, da riempire con set() e addChild().
+fn makeWith(props: props, children?: array): Submenu
+- A view with these choices. | Una vista con queste scelte.
+  children: the texts, such as ["Start", "Stop"] | i testi, per esempio ["Avvia", "Ferma"]
+
+module gui/text_box needs gui
+- A long text that can be scrolled. | Un testo lungo che si può scorrere.
+fn make(): TextBox
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): TextBox
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/text_input needs gui
+- Keyboard for a text. | Tastiera per un testo.
+fn make(): TextInput
+- An empty view, to be filled with set(). | Una vista vuota, da riempire con set().
+fn makeWith(props: props): TextInput
+- A view with these options. | Una vista con queste opzioni.
+
+module gui/vi_list needs gui
+- A list of settings, each with its own values. | Una lista di impostazioni, ciascuna con i suoi valori.
+fn make(): ViList
+- An empty view, to be filled with addChild(). | Una vista vuota, da riempire con addChild().
+fn makeWith(props: props, children?: array): ViList
+- A view with these settings. | Una vista con queste impostazioni.
+  children: { label, variants: ["a", "b"] } | { label, variants: ["a", "b"] }
+
+module gui/widget needs gui
+- A screen composed of texts, lines, shapes and buttons. | Una schermata composta di scritte, linee, forme e pulsanti.
+fn make(): Widget
+- An empty view, to be filled with addChild(). | Una vista vuota, da riempire con addChild().
+fn makeWith(props: props, children?: array): Widget
+- A view with these elements. | Una vista con questi elementi.
+  children: each has element: "string", "string_multiline", "text_box", "text_scroll", "button", "icon", "rect", "circle" or "line". The screen is 128 by 64 | ciascuno ha element: "string", "string_multiline", "text_box", "text_scroll", "button", "icon", "rect", "circle" o "line". Lo schermo è 128 per 64
+
+module i2c feature i2c
+- The I2C bus on pins C0 (SCL) and C1 (SDA). | Il bus I2C sui piedini C0 (SCL) e C1 (SDA).
+fn isDeviceReady(address: number, timeout?: number): boolean
+- True if a device answers. | Vero se un dispositivo risponde.
+  address: on 8 bits: if the data sheet gives 0x76, write 0x76 << 1 | su 8 bit: se la scheda tecnica dice 0x76, si scrive 0x76 << 1
+  timeout: milliseconds | millisecondi
+fn write(address: number, data: any, timeout?: number): boolean
+- Sends bytes. | Manda byte.
+  data: list of numbers or ArrayBuffer | lista di numeri o ArrayBuffer
+fn read(address: number, length: number, timeout?: number): ArrayBuffer
+- Reads bytes. Gives undefined if the device does not answer. | Legge byte. Dà undefined se il dispositivo non risponde.
+fn writeRead(address: number, data: any, length: number, timeout?: number): ArrayBuffer
+- Sends bytes, for example the number of a register, and reads the answer. | Manda byte, per esempio il numero di un registro, e legge la risposta.
+
+module infrared feature infrared-send
+- The infrared transmitter. | Il trasmettitore a infrarossi.
+fn sendSignal(protocol: "NEC"|"NECext"|"NEC42"|"NEC42ext"|"Samsung32"|"RC6"|"RC5"|"RC5X"|"SIRC"|"SIRC15"|"SIRC20"|"Kaseikyo"|"RCA", address: number, command: number, options?: object): void
+- Sends a command with a known protocol. | Manda un comando con un protocollo noto.
+  address: as a number. In the .ir files the bytes are in the opposite order: "04 00 00 00" is 0x04 | come numero. Nei file .ir i byte sono in ordine opposto: "04 00 00 00" vale 0x04
+  command: as a number, like the address | come numero, allo stesso modo dell'indirizzo
+  options: { repeat: true for the signal of a key held down, times: how many times } | { repeat: true per il segnale del tasto tenuto premuto, times: quante volte }
+fn sendRawSignal(timings: array, startFromMark?: boolean, settings?: object): void
+- Sends a signal as a list of durations. | Manda un segnale come lista di durate.
+  timings: microseconds, light and dark in turn | microsecondi, luce e buio alternati
+  startFromMark: true if the first duration is light, as when left out | true se la prima durata è luce, come quando manca
+  settings: { frequency, dutyCycle }, such as { frequency: 38000, dutyCycle: 0.33 } | { frequency, dutyCycle }, per esempio { frequency: 38000, dutyCycle: 0.33 }
+
+module math
+- Mathematical functions. In mJS they are here and not in a global Math. | Funzioni matematiche. In mJS stanno qui e non in un Math globale.
+fn abs(x: number): number
+- Absolute value. | Valore assoluto.
+fn acos(x: number): number
+- Arc cosine, in radians. | Arcocoseno, in radianti.
+fn acosh(x: number): number
+- Inverse hyperbolic cosine. | Coseno iperbolico inverso.
+fn asin(x: number): number
+- Arc sine, in radians. | Arcoseno, in radianti.
+fn asinh(x: number): number
+- Inverse hyperbolic sine. | Seno iperbolico inverso.
+fn atan(x: number): number
+- Arc tangent, in radians. | Arcotangente, in radianti.
+fn atan2(y: number, x: number): number
+- Angle of the point (x, y), in radians. | Angolo del punto (x, y), in radianti.
+fn atanh(x: number): number
+- Inverse hyperbolic tangent. | Tangente iperbolica inversa.
+fn cbrt(x: number): number
+- Cube root. | Radice cubica.
+fn ceil(x: number): number
+- Next whole number up. | Intero superiore.
+fn clz32(x: number): number
+- Zero bits at the left of a number of 32 bits. | Bit a zero a sinistra in un numero di 32 bit.
+fn cos(x: number): number
+- Cosine of an angle in radians. | Coseno di un angolo in radianti.
+fn exp(x: number): number
+- e raised to x. | e elevato a x.
+fn floor(x: number): number
+- Next whole number down. | Intero inferiore.
+fn isEqual(a: number, b: number, tolerance: number): boolean
+- True if the two numbers differ by less than the tolerance. | Vero se i due numeri differiscono meno della tolleranza.
+fn log(x: number): number
+- Natural logarithm. In base 10: log(x) / log(10). | Logaritmo naturale. In base 10: log(x) / log(10).
+fn max(a: number, b: number): number
+- The larger of two numbers. | Il maggiore di due numeri.
+fn min(a: number, b: number): number
+- The smaller of two numbers. | Il minore di due numeri.
+fn pow(base: number, exponent: number): number
+- Power. | Potenza.
+fn random(): number
+- A number from 0 to 1. | Un numero da 0 a 1.
+fn sign(x: number): number
+- -1, 0 or 1. | -1, 0 o 1.
+fn sin(x: number): number
+- Sine of an angle in radians. | Seno di un angolo in radianti.
+fn sqrt(x: number): number
+- Square root. | Radice quadrata.
+fn trunc(x: number): number
+- The number without its decimals. | Il numero senza decimali.
+value PI: number
+- 3.14159… | 3,14159…
+value E: number
+- 2.71828… | 2,71828…
+value EPSILON: number
+- Smallest difference from 1 that a number can hold. | Più piccola differenza da 1 che un numero può contenere.
+
+module notification
+- LED, sound and vibration. | LED, suono e vibrazione.
+fn success(): void
+- Green light, sound and vibration. | Luce verde, suono e vibrazione.
+fn error(): void
+- Red light, sound and vibration. | Luce rossa, suono e vibrazione.
+fn blink(color: "red"|"green"|"blue"|"yellow"|"cyan"|"magenta", duration: "short"|"long"): void
+- Flashes the LED. | Fa lampeggiare il LED.
+  duration: "short" is 10 ms, "long" 100 ms | "short" dura 10 ms, "long" 100 ms
+
+module serial
+- The serial ports on the pins. | Le porte seriali sui piedini.
+fn setup(port: "lpuart"|"usart", baudRate: number, framing?: object): void
+- Opens a port. Expansion modules are switched off meanwhile. | Apre una porta. Intanto i moduli di espansione vengono spenti.
+  port: "usart" on pins 13 and 14, "lpuart" on pins 15 and 16 | "usart" sui piedini 13 e 14, "lpuart" sui piedini 15 e 16
+  framing: { dataBits: "8", parity: "none", stopBits: "1" } | { dataBits: "8", parity: "none", stopBits: "1" }
+fn write(...data: any): void
+- Sends texts, bytes or lists of bytes. | Manda testi, byte o liste di byte.
+fn read(length: number, timeout?: number): string
+- Reads up to this many characters. Gives undefined if nothing arrives. | Legge fino a tanti caratteri. Dà undefined se non arriva niente.
+  timeout: milliseconds; without it, waits forever | millisecondi; se manca, aspetta per sempre
+fn readln(timeout?: number): string
+- Reads up to the end of the line. | Legge fino alla fine della riga.
+  timeout: milliseconds between one character and the next | millisecondi tra un carattere e l'altro
+fn readAny(timeout?: number): string
+- Reads whatever has arrived. | Legge quello che è arrivato.
+fn readBytes(length: number, timeout?: number): ArrayBuffer
+- Like read(), but as bytes. | Come read(), ma in byte.
+fn expect(patterns: any, timeout?: number): number
+- Waits for a text or a sequence of bytes. With several, gives the position of the one found. | Aspetta un testo o una sequenza di byte. Se sono più di uno, dà la posizione di quello trovato.
+fn end(): void
+- Closes the port. | Chiude la porta.
+
+module spi feature spi
+- The SPI bus on the pins. | Il bus SPI sui piedini.
+fn acquire(): void
+- Takes the bus: needed before the other functions. | Prende il bus: serve prima delle altre funzioni.
+fn release(): void
+- Gives the bus back. | Restituisce il bus.
+fn write(data: any, timeout?: number): boolean
+- Sends bytes. | Manda byte.
+fn read(length: number, timeout?: number): ArrayBuffer
+- Reads bytes. | Legge byte.
+fn writeRead(data: any, timeout?: number): ArrayBuffer
+- Sends and reads the same number of bytes together. | Manda e legge insieme lo stesso numero di byte.
+
+module storage
+- Files on the card. Paths begin with /ext. | File sulla scheda. I percorsi cominciano con /ext.
+fn openFile(path: string, access: "r"|"w"|"rw", mode: "open_existing"|"open_always"|"open_append"|"create_new"|"create_always"): File
+- Opens a file. Gives undefined if it cannot. | Apre un file. Dà undefined se non ci riesce.
+  access: "r" to read, "w" to write, "rw" for both | "r" per leggere, "w" per scrivere, "rw" per entrambi
+  mode: "open_existing" fails if missing, "open_append" writes at the end, "create_always" empties it first | "open_existing" fallisce se manca, "open_append" scrive in fondo, "create_always" prima lo svuota
+fn fileExists(path: string): boolean
+- True if there is a file. | Vero se c'è un file.
+fn directoryExists(path: string): boolean
+- True if there is a folder. | Vero se c'è una cartella.
+fn fileOrDirExists(path: string): boolean
+- True if there is a file or a folder. | Vero se c'è un file o una cartella.
+fn readDirectory(path: string): array
+- What is in a folder, as a list of { path, isDirectory, size, timestamp }. | Il contenuto di una cartella, come lista di { path, isDirectory, size, timestamp }.
+fn makeDirectory(path: string): boolean
+- Creates a folder. The one above must exist. | Crea una cartella. Quella sopra deve esistere.
+fn stat(path: string): FileInfo
+- Size and kind of a file. Gives undefined if missing. | Dimensione e tipo di un file. Dà undefined se manca.
+fn remove(path: string): boolean
+- Deletes a file or an empty folder. | Elimina un file o una cartella vuota.
+fn rmrf(path: string): boolean
+- Deletes a folder with everything inside. There is no undo. | Elimina una cartella con tutto il contenuto. Non si può annullare.
+fn rename(from: string, to: string): boolean
+- Renames or moves. | Rinomina o sposta.
+fn copy(from: string, to: string): boolean
+- Copies a file or a folder. | Copia un file o una cartella.
+fn fsInfo(path: string): FsInfo
+- Total and free space of "/ext" or "/int". | Spazio totale e libero di "/ext" o "/int".
+fn nextAvailableFilename(folder: string, name: string, extension: string, maxLength: number): string
+- A name not yet used, with a number at the end, without folder and extension. | Un nome non ancora usato, con un numero in fondo, senza cartella né estensione.
+fn arePathsEqual(a: string, b: string): boolean
+- True if the two paths are the same place. | Vero se i due percorsi sono lo stesso posto.
+fn isSubpathOf(parent: string, child: string): boolean
+- True if the second path is inside the first. | Vero se il secondo percorso sta dentro il primo.
+
+module subghz feature subghz
+- The Sub-GHz radio. | La radio Sub-GHz.
+fn setup(): void
+- Turns the radio on: needed before the other functions. | Accende la radio: serve prima delle altre funzioni.
+fn end(): void
+- Turns the radio off. | Spegne la radio.
+fn setFrequency(hertz: number): number
+- Chooses the frequency and gives the one obtained. Only when idle. | Sceglie la frequenza e dà quella ottenuta. Solo a riposo.
+  hertz: such as 433920000 | per esempio 433920000
+fn getFrequency(): number
+- Frequency in use, in hertz. | Frequenza in uso, in hertz.
+fn setRx(): void
+- Starts receiving. | Comincia a ricevere.
+fn setIdle(): void
+- Puts the radio to rest. | Mette la radio a riposo.
+fn getRssi(): number
+- Strength received now, in dBm. Gives undefined if the radio is not receiving. | Potenza ricevuta ora, in dBm. Dà undefined se la radio non sta ricevendo.
+fn getState(): string
+- "RX", "TX" or "IDLE". | "RX", "TX" o "IDLE".
+fn isExternal(): boolean
+- True if an external radio module is in use. | Vero se è in uso un modulo radio esterno.
+fn transmitFile(path: string, repeat?: number): boolean
+- Transmits a .sub file. Only your own devices, on frequencies allowed where you are. | Trasmette un file .sub. Solo con dispositivi propri e su frequenze permesse nel luogo in cui ti trovi.
+  repeat: how many times | quante volte
+
+module usbdisk feature usbdisk
+- The Flipper as a USB drive, from a disk image on the card. | Il Flipper come chiavetta USB, da un'immagine disco sulla scheda.
+fn createImage(path: string, size: number): void
+- Creates an empty image. Fails if the file exists. | Crea un'immagine vuota. Fallisce se il file esiste.
+  size: bytes | byte
+fn start(path: string): void
+- Shows the image to the computer. | Mostra l'immagine al computer.
+fn stop(): void
+- Takes the drive away. | Toglie la chiavetta.
+fn wasEjected(): boolean
+- True once the computer has ejected it. | Vero dopo che il computer l'ha espulsa.
+
+module vgm feature vgm
+- The movement sensor of the Video Game Module. All give undefined without the module. | Il sensore di movimento del Video Game Module. Senza il modulo danno tutte undefined.
+fn getPitch(): number
+- Tilt forwards, in degrees. | Inclinazione in avanti, in gradi.
+fn getRoll(): number
+- Tilt sideways, in degrees. | Inclinazione laterale, in gradi.
+fn getYaw(): number
+- Rotation, in degrees. | Rotazione, in gradi.
+fn deltaYaw(angle: number, timeout?: number): number
+- Waits for a rotation of this angle and gives how far it went, or 0. | Aspetta una rotazione di questo angolo e dà di quanto è stata, o 0.
+  timeout: milliseconds, 3000 if left out | millisecondi, 3000 se manca
+
+type Console
+fn log(...values: any): void
+- An ordinary message. | Un messaggio normale.
+fn warn(...values: any): void
+- A warning. | Un avviso.
+fn error(...values: any): void
+- An error. | Un errore.
+fn debug(...values: any): void
+- A detail. | Un dettaglio.
+
+type ObjectTools
+fn create(prototype: object): object
+- An object that takes from another what it does not have. | Un oggetto che prende da un altro quello che non ha.
+
+type string
+value length: number
+- Length in bytes: an accented letter counts for two. | Lunghezza in byte: una lettera accentata vale due.
+fn at(index: number): number
+- Code of the character at a position, as a number. | Codice del carattere in una posizione, come numero.
+fn charCodeAt(index: number): number
+- The same as at(). | Lo stesso di at().
+fn indexOf(text: string, from?: number): number
+- Position of a text inside, or -1. | Posizione di un testo all'interno, o -1.
+fn slice(start: number, end?: number): string
+- A part of the text. | Una parte del testo.
+fn toUpperCase(): string
+- In capital letters. | In maiuscolo.
+fn toLowerCase(): string
+- In small letters. | In minuscolo.
+
+type number
+fn toString(base?: number): string
+- As text. Needed to join a number to a string with +. | Come testo. Serve per unire un numero a una stringa con +.
+
+type array
+value length: number
+- Number of elements. | Numero di elementi.
+fn push(...values: any): number
+- Adds at the end. | Aggiunge in fondo.
+fn splice(start: number, count: number, ...values: any): array
+- Removes elements, and puts others in their place. | Toglie elementi, e ne mette altri al loro posto.
+
+type ArrayBuffer
+value byteLength: number
+- Number of bytes. | Numero di byte.
+fn slice(start: number, end?: number): ArrayBuffer
+- A copy of a part. | Una copia di una parte.
+value getPtr: any
+- Address in memory, for ffi(). | Indirizzo in memoria, per ffi().
+
+type Uint8Array
+value length: number
+- Number of elements. | Numero di elementi.
+value byteLength: number
+- Number of bytes. | Numero di byte.
+value buffer: ArrayBuffer
+- The bytes below. | I byte sottostanti.
+
+type Subscription
+fn cancel(): void
+- Stops the calls. | Interrompe le chiamate.
+
+type Queue
+value input: Contract
+- The event of an arriving message. | L'evento di un messaggio in arrivo.
+fn send(message: any): void
+- Puts a message in the queue. | Mette un messaggio in coda.
+
+type Pin
+fn init(mode: object): void
+- Prepares the pin. | Prepara il piedino.
+  mode: { direction: "out", outMode: "push_pull" } or { direction: "in", inMode: "analog", "plain_digital", "interrupt" or "event", edge: "rising", "falling" or "both", pull: "up" or "down" } | { direction: "out", outMode: "push_pull" } oppure { direction: "in", inMode: "analog", "plain_digital", "interrupt" o "event", edge: "rising", "falling" o "both", pull: "up" o "down" }
+fn write(value: boolean): void
+- High with true, low with false. | Alto con true, basso con false.
+fn read(): boolean
+- True if the pin is high. | Vero se il piedino è alto.
+fn readAnalog(): number
+- Voltage in millivolts, with inMode: "analog". | Tensione in millivolt, con inMode: "analog".
+fn interrupt(): Contract
+- The event chosen by edge. | L'evento scelto da edge.
+fn isPwmSupported(): boolean
+- True for pa4 and pa7. | Vero per pa4 e pa7.
+fn pwmWrite(hertz: number, duty: number): void
+- Starts a square wave. | Avvia un'onda quadra.
+  duty: percentage of time at high level | percentuale del tempo a livello alto
+fn isPwmRunning(): boolean
+- True while the wave runs. | Vero mentre l'onda è attiva.
+fn pwmStop(): void
+- Stops the wave. | Ferma l'onda.
+
+type File
+fn read(mode: "ascii"|"binary", bytes: number): any
+- Reads up to this many bytes, as text or as ArrayBuffer. | Legge fino a tanti byte, come testo o come ArrayBuffer.
+fn write(data: any): number
+- Writes a text or an ArrayBuffer and gives the bytes written. | Scrive un testo o un ArrayBuffer e dà i byte scritti.
+fn close(): boolean
+- Closes the file. Without it the last data may be lost. | Chiude il file. Senza, gli ultimi dati possono andare persi.
+fn isOpen(): boolean
+- True while it is open. | Vero finché è aperto.
+fn size(): number
+- Size in bytes. | Dimensione in byte.
+fn tell(): number
+- Current position. | Posizione attuale.
+fn eof(): boolean
+- True at the end of the file. | Vero alla fine del file.
+fn seekAbsolute(bytes: number): boolean
+- Moves to a position. | Si sposta a una posizione.
+fn seekRelative(bytes: number): boolean
+- Moves forward. | Si sposta in avanti.
+fn truncate(): boolean
+- Drops what follows the position. | Elimina quello che segue la posizione.
+fn copyTo(destination: File, bytes: number): boolean
+- Copies bytes to another open file. | Copia byte in un altro file aperto.
+
+type FileInfo
+value path: string
+- Path of the file. | Percorso del file.
+value isDirectory: boolean
+- True for a folder. | Vero per una cartella.
+value size: number
+- Size in bytes. | Dimensione in byte.
+value accessTime: number
+- Time of the last access, in seconds since 1970. In the lists of readDirectory() it is called timestamp. | Ora dell'ultimo accesso, in secondi dal 1970. Nelle liste di readDirectory() si chiama timestamp.
+value timestamp: number
+- Only in the lists of readDirectory(). | Solo nelle liste di readDirectory().
+
+type FsInfo
+value totalSpace: number
+- Total bytes. | Byte totali.
+value freeSpace: number
+- Free bytes. | Byte liberi.
+
+type View
+fn set(property: string, value: any): void
+- Changes an option. | Cambia un'opzione.
+fn addChild(child: any): void
+- Adds an element. | Aggiunge un elemento.
+fn setChildren(children: array): void
+- Replaces the elements. | Sostituisce gli elementi.
+fn resetChildren(): void
+- Removes the elements. | Toglie gli elementi.
+
+type ViewDispatcher
+value navigation: Contract
+- The event of the Back key. | L'evento del tasto Indietro.
+value custom: Contract
+- The events sent with sendCustom(). | Gli eventi mandati con sendCustom().
+value currentView: View
+- The view on the screen. | La vista sullo schermo.
+fn sendCustom(event: number): void
+- Sends an event of your own. | Manda un evento proprio.
+fn switchTo(view: View): void
+- Shows a view. | Mostra una vista.
+fn sendTo(direction: "front"|"back"): void
+- Moves the screens in front of or behind the others. | Porta le schermate davanti o dietro alle altre.
+
+type ButtonMenu extends View
+prop header: string
+- Title. | Titolo.
+value input: Contract
+- A button was used: { index, type }. | È stato usato un pulsante: { index, type }.
+
+type ButtonPanel extends View
+prop matrixSizeX: number
+- Columns of the grid. | Colonne della griglia.
+prop matrixSizeY: number
+- Rows of the grid. | Righe della griglia.
+value input: Contract
+- A button was used: { index, type }. | È stato usato un pulsante: { index, type }.
+
+type ByteInput extends View
+prop header: string
+- Title. | Titolo.
+prop length: number
+- How many bytes. | Quanti byte.
+prop defaultData: Uint8Array
+- Bytes shown at the beginning. | Byte mostrati all'inizio.
+value input: Contract
+- The bytes were confirmed. | I byte sono stati confermati.
+
+type Dialog extends View
+prop header: string
+- Title. | Titolo.
+prop text: string
+- Message. | Messaggio.
+prop left: string
+- Left button. | Pulsante sinistro.
+prop center: string
+- Middle button. | Pulsante centrale.
+prop right: string
+- Right button. | Pulsante destro.
+value input: Contract
+- A button was pressed: "left", "center" or "right". | È stato premuto un pulsante: "left", "center" o "right".
+
+type Menu extends View
+value chosen: Contract
+- A line was chosen: its position, from 0. | È stata scelta una riga: la sua posizione, da 0.
+
+type NumberInput extends View
+prop header: string
+- Title. | Titolo.
+prop minValue: number
+- Smallest number allowed. | Numero più piccolo ammesso.
+prop maxValue: number
+- Largest number allowed. | Numero più grande ammesso.
+prop defaultValue: number
+- Number shown at the beginning. | Numero mostrato all'inizio.
+value input: Contract
+- The number was confirmed. | Il numero è stato confermato.
+
+type Popup extends View
+prop header: string
+- Title. | Titolo.
+prop text: string
+- Message. | Messaggio.
+prop timeout: number
+- Milliseconds before the event. | Millisecondi prima dell'evento.
+value timeout: Contract
+- The time is over. | Il tempo è finito.
+
+type Submenu extends View
+prop header: string
+- Title. | Titolo.
+value chosen: Contract
+- A line was chosen: its position, from 0. | È stata scelta una riga: la sua posizione, da 0.
+
+type TextBox extends View
+prop text: string
+- The text. | Il testo.
+prop font: "text"|"hex"
+- Ordinary or fixed width. | Normale o a larghezza fissa.
+prop focus: "start"|"end"
+- Part shown first. | Parte mostrata per prima.
+
+type TextInput extends View
+prop header: string
+- Title. | Titolo.
+prop minLength: number
+- Shortest text allowed. | Testo più corto ammesso.
+prop maxLength: number
+- Longest text allowed. | Testo più lungo ammesso.
+prop defaultText: string
+- Text shown at the beginning. | Testo mostrato all'inizio.
+prop defaultTextClear: boolean
+- With true, typing replaces it. | Con true, scrivendo lo si sostituisce.
+value input: Contract
+- The text was confirmed. | Il testo è stato confermato.
+
+type ViList extends View
+value valueUpdate: Contract
+- A setting changed: { itemIndex, valueIndex }. | È cambiata un'impostazione: { itemIndex, valueIndex }.
+
+type Widget extends View
+value button: Contract
+- A button was used: { key, type }. | È stato usato un pulsante: { key, type }.

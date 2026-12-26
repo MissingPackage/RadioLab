@@ -23,6 +23,11 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
         put("/ext/apps/Scripts/hello.js", "print(\"hello\");".toByteArray())
     }
     val started = ArrayList<Pair<String, String>>()
+
+    /** Name or path under which the firmware lets the script runner be opened; null if it does not. */
+    var runner: String? = "JS Runner"
+    val pressed = ArrayList<FlipperKey>()
+    private var showing = false
     var damageWrites = false
 
     /** Largest number of bytes that were in the buffer at the same time. */
@@ -95,6 +100,16 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
 
     fun appClosed() = device.execute { send(RpcMessage(0, 0, false, RpcTag.APP_STATE, ByteArray(0))) }
 
+    /** A frame around the screen and, when an app is open, a filled square in the middle. */
+    private fun show() {
+        val data = ByteArray(1024)
+        fun dark(x: Int, y: Int) { data[y / 8 * 128 + x] = (data[y / 8 * 128 + x].toInt() or (1 shl y % 8)).toByte() }
+        for (x in 0 until 128) { dark(x, 0); dark(x, 63) }
+        for (y in 0 until 64) { dark(0, y); dark(127, y) }
+        if (started.isNotEmpty()) for (x in 56 until 72) for (y in 24 until 40) dark(x, y)
+        send(RpcMessage(0, 0, false, RpcTag.SCREEN_FRAME, ProtoWriter().bytes(1, data).toByteArray()))
+    }
+
     private fun send(m: RpcMessage) = m.encode().toList().chunked(mtu - 3).forEach { listeners[0]?.invoke(it.toByteArray(), 0) }
     private fun answer(q: RpcMessage, tag: Int, body: ProtoWriter = ProtoWriter(), more: Boolean = false) = send(RpcMessage(q.id, 0, more, tag, body.toByteArray()))
     private fun refuse(q: RpcMessage, problem: RpcProblem) = send(RpcMessage(q.id, problem.number, false, RpcTag.EMPTY, ByteArray(0)))
@@ -158,7 +173,27 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
             }
             RpcTag.RENAME -> if (path !in files) refuse(q, RpcProblem.MISSING) else { files[f.text(2)] = files.remove(path); done(q) }
             RpcTag.APP_LOCK -> answer(q, RpcTag.APP_LOCK_ANSWER, ProtoWriter().flag(1, started.isNotEmpty()))
-            RpcTag.APP_START -> if (started.isNotEmpty()) refuse(q, RpcProblem.APP_RUNNING) else { started += path to f.text(2); done(q) }
+            RpcTag.APP_START -> when {
+                started.isNotEmpty() -> refuse(q, RpcProblem.APP_RUNNING)
+                "js" in path.lowercase() && path != runner -> refuse(q, RpcProblem.BAD_PARAMETERS)
+                else -> { started += path to f.text(2); done(q) }
+            }
+            RpcTag.SCREEN_START -> if (showing) refuse(q, RpcProblem.SCREEN_BUSY) else {
+                showing = true
+                done(q)
+                show()
+            }
+            RpcTag.SCREEN_STOP -> { showing = false; done(q) }
+            RpcTag.INPUT -> {
+                val key = FlipperKey.entries[f.int(1)]
+                if (f.int(2) == 2) {
+                    pressed += key
+                    // Back closes the app that is open, as the console of the script runner does.
+                    if (key == FlipperKey.BACK) started.clear()
+                }
+                done(q)
+                if (showing) show()
+            }
             else -> refuse(q, RpcProblem.NOT_IMPLEMENTED)
         }
     }

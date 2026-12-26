@@ -17,6 +17,10 @@ object RpcTag {
     const val APP_START = 16
     const val APP_LOCK = 17
     const val APP_LOCK_ANSWER = 18
+    const val SCREEN_START = 20
+    const val SCREEN_STOP = 21
+    const val SCREEN_FRAME = 22
+    const val INPUT = 23
     const val STAT = 24
     const val STAT_ANSWER = 25
     const val STORAGE_INFO = 28
@@ -110,6 +114,7 @@ enum class RpcProblem(val number: Int, val code: String, val message: String) {
     APP_CANNOT_START(16, "cannot_start", "The app could not start"),
     APP_RUNNING(17, "busy", "Another app is running on the Flipper: close it first"),
     NOT_EMPTY(18, "not_empty", "The folder is not empty"),
+    SCREEN_BUSY(19, "busy", "The screen of the Flipper is already being shown elsewhere"),
     APP_NOT_RUNNING(21, "not_running", "No app that accepts commands is running"),
     APP_FAILED(22, "app_failed", "The app could not carry out the command");
 

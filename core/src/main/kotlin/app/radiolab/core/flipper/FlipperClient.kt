@@ -19,6 +19,31 @@ fun interface Progress {
     companion object { val NONE = Progress { _, _ -> true } }
 }
 
+/** Keys of the Flipper, in the order of the protocol. */
+enum class FlipperKey { UP, DOWN, RIGHT, LEFT, OK, BACK }
+
+/** What the Flipper shows, 128 by 64 points: 8 rows of 128 bytes, each byte a column of 8 points with the first at the top. */
+class ScreenFrame(private val data: ByteArray, private val orientation: Int) {
+    val upright: Boolean get() = orientation >= 2
+    val width: Int get() = if (upright) HEIGHT else WIDTH
+    val height: Int get() = if (upright) WIDTH else HEIGHT
+
+    private fun raw(x: Int, y: Int) = data.getOrElse(y / 8 * WIDTH + x) { 0 }.toInt() shr (y % 8) and 1 == 1
+
+    /** true if the point is dark, seen in the direction in which the Flipper is being held. */
+    fun dark(x: Int, y: Int): Boolean = when (orientation) {
+        1 -> raw(WIDTH - 1 - x, HEIGHT - 1 - y)
+        2 -> raw(y, HEIGHT - 1 - x)
+        3 -> raw(WIDTH - 1 - y, x)
+        else -> raw(x, y)
+    }
+
+    companion object {
+        const val WIDTH = 128
+        const val HEIGHT = 64
+    }
+}
+
 /**
  * Remote control of a Flipper Zero through its official RPC. Requests are carried out one at a
  * time and wait for their answer: never call them from the main thread.
@@ -36,6 +61,9 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     @Volatile var appRunning = false
         private set
     @Volatile var onAppState: (Boolean) -> Unit = {}
+
+    /** Told about every new picture between [showScreen] and [hideScreen]. */
+    @Volatile var onScreen: (ScreenFrame) -> Unit = {}
     @Volatile var onClosed: (String) -> Unit = {}
 
     val open: Boolean get() = ended == null
@@ -57,10 +85,14 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
             answers += FlipperException("The answer of the Flipper cannot be read: ${e.message}", "protocol")
             return port.close()
         }
-        for (m in messages) if (m.id == 0L && m.tag == RpcTag.APP_STATE) {
-            appRunning = m.fields.int(1) == 1
-            onAppState(appRunning)
-        } else answers += m
+        for (m in messages) when {
+            m.id == 0L && m.tag == RpcTag.APP_STATE -> {
+                appRunning = m.fields.int(1) == 1
+                onAppState(appRunning)
+            }
+            m.tag == RpcTag.SCREEN_FRAME -> onScreen(ScreenFrame(m.fields.bytes(1) ?: ByteArray(0), m.fields.int(2)))
+            else -> answers += m
+        }
     }
 
     private fun send(message: ByteArray) {
@@ -247,6 +279,23 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     /** Only for apps that listen to the RPC. */
     fun exitApp() = command(RpcTag.APP_EXIT)
 
+    /** Asks for the pictures of the screen, which arrive at every change. */
+    fun showScreen() {
+        try {
+            command(RpcTag.SCREEN_START)
+        } catch (e: FlipperException) {
+            // This connection had already asked for them.
+            if (e.problem != RpcProblem.SCREEN_BUSY) throw e
+        }
+    }
+
+    fun hideScreen() = command(RpcTag.SCREEN_STOP)
+
+    /** Presses and releases a key, as a finger would. */
+    fun press(key: FlipperKey, long: Boolean = false) {
+        for (type in intArrayOf(PRESSED, if (long) LONG else SHORT, RELEASED)) command(RpcTag.INPUT, ProtoWriter().number(1, key.ordinal).number(2, type))
+    }
+
     fun close() = port.close()
 
     private fun path(path: String) = ProtoWriter().text(1, path)
@@ -261,6 +310,10 @@ class FlipperClient(private val port: FlipperPort, private val patienceSeconds: 
     companion object {
         /** Largest piece of a file in one message. */
         private const val PIECE = 512
+        private const val PRESSED = 0
+        private const val RELEASED = 1
+        private const val SHORT = 2
+        private const val LONG = 3
 
         fun md5(data: ByteArray): String = MessageDigest.getInstance("MD5").digest(data).joinToString("") { "%02x".format(it) }
     }
