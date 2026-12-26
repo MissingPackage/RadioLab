@@ -1,9 +1,11 @@
 package app.radiolab.radio
 
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -11,6 +13,7 @@ import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconDecoder
 import app.radiolab.core.ble.DecodedBeacon
 import app.radiolab.core.ble.Rssi
+import app.radiolab.ui.LinkInfo
 import app.radiolab.ui.RadioReadiness
 import app.radiolab.ui.ReceivedPacket
 import app.radiolab.ui.ScanState
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 private const val HISTORY = 600
 private const val MAX_DEVICES = 200
 private const val PUBLISH_MILLIS = 250L
+private const val CACHE_MILLIS = 10_000L
 
 /** Real BLE scan. All state lives on the main thread; the UI is updated at most 4 times per second. */
 @SuppressLint("MissingPermission") // Every access goes through Radio.readiness.
@@ -29,7 +33,12 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
     override val devices = MutableStateFlow<List<SeenDevice>>(emptyList())
 
     private class Entry(val address: String) {
-        var name: String? = null
+        var completeName: String? = null
+        var shortName: String? = null
+        var cachedName: String? = null
+        var cacheReadAt: Long? = null
+        var first = 0L
+        var link = LinkInfo()
         var rssi: Int? = null
         var last = 0L
         var count = 0
@@ -81,7 +90,12 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         val now = System.currentTimeMillis() - (SystemClock.elapsedRealtimeNanos() - r.timestampNanos).coerceAtLeast(0) / 1_000_000
         val rssi = Rssi.orNull(r.rssi)
         if (!raw.contentEquals(e.raw)) { e.raw = raw; e.beacon = BeaconDecoder.decode(raw) }
-        (record.deviceName ?: packet.name)?.let { e.name = it }
+        // Names and data may travel in different packets: keep the last value of each.
+        packet.completeName?.let { e.completeName = it }
+        packet.shortName?.let { e.shortName = it }
+        if (e.completeName == null && e.shortName == null) readCachedName(e, r)
+        e.link = linkInfo(r)
+        if (e.count == 0) e.first = now
         if (rssi != null) e.rssi = rssi
         e.last = now
         e.count++
@@ -94,8 +108,41 @@ class AndroidScanner(private val radio: Radio) : ScannerService {
         }
     }
 
+    /** Asking the system costs a call to another process: once every 10 seconds per device is enough. */
+    private fun readCachedName(e: Entry, r: ScanResult) {
+        val now = SystemClock.elapsedRealtime()
+        if (e.cacheReadAt?.let { now - it < CACHE_MILLIS } == true) return
+        e.cacheReadAt = now
+        // Needs BLUETOOTH_CONNECT from Android 12: without it the name simply stays unknown.
+        e.cachedName = try { r.device.name } catch (_: SecurityException) { null }
+    }
+
+    private fun linkInfo(r: ScanResult) = LinkInfo(
+        legacy = r.isLegacy,
+        primaryPhy = phy(r.primaryPhy),
+        secondaryPhy = phy(r.secondaryPhy),
+        setId = r.advertisingSid.takeIf { it != ScanResult.SID_NOT_PRESENT },
+        headerTxPower = r.txPower.takeIf { it != ScanResult.TX_POWER_NOT_PRESENT },
+        periodicIntervalMillis = r.periodicAdvertisingInterval.takeIf { it != ScanResult.PERIODIC_INTERVAL_NOT_PRESENT }?.let { it * 1.25 },
+        truncated = r.dataStatus == ScanResult.DATA_TRUNCATED,
+        randomAddress = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) null else when (r.device.addressType) {
+            BluetoothDevice.ADDRESS_TYPE_PUBLIC -> false
+            BluetoothDevice.ADDRESS_TYPE_RANDOM -> true
+            else -> null
+        },
+    )
+
+    private fun phy(value: Int): String? = when (value) {
+        BluetoothDevice.PHY_LE_1M -> "LE 1M"
+        BluetoothDevice.PHY_LE_2M -> "LE 2M"
+        BluetoothDevice.PHY_LE_CODED -> "LE Coded"
+        else -> null
+    }
+
     private fun publish() {
-        devices.value = seen.values.map { SeenDevice(it.address, it.name, it.rssi, it.last, it.count, it.connectable, it.raw, it.beacon, it.history.toList()) }
+        devices.value = seen.values.map {
+            SeenDevice(it.address, it.completeName, it.shortName, it.cachedName, it.rssi, it.first, it.last, it.count, it.connectable, it.raw, it.beacon, it.history.toList(), it.link)
+        }
     }
 
     override fun start() {

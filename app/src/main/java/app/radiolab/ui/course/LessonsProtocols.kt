@@ -164,7 +164,7 @@ internal val PROTOCOLS = Chapter(
             visualHint = "È un pacchetto vero dell'app BLE Beacon, catturato da un Flipper Zero. Tocca i byte per leggere i campi, poi confrontalo col precedente.",
             visual = { AdvertisingVisual() },
             experiment = listOf(
-                "Sul Flipper apri BLE Beacon e scegli BTHome V2. Nello Scanner di RadioLab filtra per Flipper.",
+                "Sul Flipper apri BLE Beacon e scegli BTHome V2. Nello Scanner di RadioLab scegli il filtro Flipper BLE Beacon.",
                 "Tocca il dispositivo, leggi la telemetria e confrontala con quella sullo schermo del Flipper.",
                 "Collega e scollega il cavo di ricarica: osserva quali byte cambiano fra un pacchetto e l'altro.",
                 "Passa a BTHome V1, Eddystone e ATC1441: la stessa grandezza viaggia in modi diversi.",

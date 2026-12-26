@@ -22,6 +22,7 @@ fun BleScreen(state: BleState) {
         when (state.tool) {
             BleTool.SCANNER -> ScannerTool(state)
             BleTool.PACKETS -> PacketsTool(state)
+            BleTool.EXPERIMENTS -> ExperimentTool(state)
             BleTool.PERIPHERAL -> PeripheralTool(state)
             BleTool.GUIDE -> Guide()
         }
@@ -32,6 +33,12 @@ fun BleScreen(state: BleState) {
 private fun Guide() = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
+    Panel("I due modi del Flipper") {
+        Body("Con l'app BLE Beacon il Flipper trasmette un beacon con nome FZ e un indirizzo scelto dall'app. Con il Bluetooth normale, acceso dalle impostazioni, annuncia invece il proprio nome e un altro indirizzo.")
+        Body("Per lo Scanner sono quindi due dispositivi diversi. Registra il primo con È il mio Flipper, poi apri il secondo e collegalo allo stesso dispositivo: da quel momento compaiono entrambi in I miei Flipper e si possono confrontare in Esperimenti.")
+        Body("Quando il Flipper è collegato all'app del telefono non si annuncia più: per vederlo nello Scanner chiudi quel collegamento.")
+        Body("Il nome non basta a riconoscerlo da solo, perché chiunque può annunciare lo stesso nome: per questo il collegamento lo fai tu.")
+    }
     Panel("Bastano il telefono e il Flipper") {
         Body("Ricevere i beacon del Flipper con l'app BLE Beacon, leggerne la telemetria, confrontare i pacchetti, misurare l'RSSI a distanze diverse.")
         Body("Registrare un segnale con Sub-GHz, Read RAW sul Flipper e studiarlo nel laboratorio Sub-GHz.")

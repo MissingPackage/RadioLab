@@ -9,9 +9,10 @@ Every phase leaves a project that builds and passes its tests.
 | 3 | BLE and `.sub` parsers, synthetic protocols, packet diff | done |
 | 4 | BLE, signals, Sub-GHz, statistics and archive screens | done |
 | 5 | Interactive course, 18 lessons | done |
-| 6 | Real Bluetooth: scan, GATT client, advertising and GATT server | done, still to be tried on physical devices |
+| 6 | Real Bluetooth: scan, GATT client, advertising and GATT server | done; scan confirmed on a phone, GATT and advertising still to be tried |
 | 7 | Emulator tests at phone and foldable sizes | done |
 | 8 | Documentation and APK | done |
+| 9 | 1.1: name sources, device registry, advertising metadata, scanner statistics, comparison of operating modes | done |
 
 ## Choices
 

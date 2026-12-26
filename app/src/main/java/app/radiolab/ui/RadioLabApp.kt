@@ -45,6 +45,7 @@ import app.radiolab.ui.archive.InfoScreen
 import app.radiolab.ui.ble.BleScreen
 import app.radiolab.ui.ble.BleState
 import app.radiolab.ui.ble.PeripheralDriver
+import app.radiolab.ui.ble.SessionRecorder
 import app.radiolab.ui.course.CourseScreen
 import app.radiolab.ui.course.CourseState
 import app.radiolab.ui.course.Lessons
@@ -105,6 +106,7 @@ fun RadioLabApp(state: AppState, services: Services, version: String, backHandle
     CompositionLocalProvider(LocalServices provides services) {
         backHandler(state.canGoBack) { state.back() }
         PeripheralDriver(state.ble, services)
+        SessionRecorder(state.ble.experiment, services)
         SubFileReceiver(state.subGhz) { state.overlay = null; state.place = Place.SUB_GHZ }
         BoxWithConstraints(Modifier.fillMaxSize().background(Lab.Background)) {
             val rail = maxWidth >= 600.dp

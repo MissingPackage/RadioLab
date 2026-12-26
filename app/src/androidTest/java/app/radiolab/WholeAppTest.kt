@@ -6,8 +6,10 @@ import android.graphics.Bitmap
 import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,10 +17,13 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.radiolab.core.ble.RssiSample
 import app.radiolab.core.subghz.PulseChannel
 import app.radiolab.core.subghz.SyntheticProtocol
+import app.radiolab.ui.SessionRecord
 import app.radiolab.ui.ble.BleTool
 import app.radiolab.ui.course.Lessons
 import app.radiolab.ui.signals.LinkView
@@ -93,6 +98,39 @@ class WholeAppTest {
         shot("archive")
         compose.runOnIdle { app.services.experiments.delete(app.services.experiments.all.value.first().id) }
         compose.waitUntil(5000) { app.services.experiments.all.value.size == before }
+    }
+
+    /** The emulator has no radio, so the sessions are written directly; everything after that is the real app. */
+    @Test fun twoModesOfARegisteredDeviceAreCompared() {
+        val registry = app.services.registry
+        val sessions = app.services.sessions
+        compose.runOnIdle { registry.devices.value.forEach { registry.forget(it.id) }; registry.register("Lab Flipper", true, "C0:00:00:00:00:01") }
+        compose.waitUntil(5000) { registry.devices.value.singleOrNull()?.addresses?.size == 1 }
+        val id = registry.devices.value.single().id
+        compose.runOnIdle { registry.link(id, "C0:00:00:00:00:02") }
+        val random = Random(4)
+        for ((label, mean) in listOf("BLE Beacon" to -55, "Bluetooth normale" to -65)) {
+            val samples = List(100) { RssiSample(1_000L * it, (mean + 2 * random.nextGaussian()).toInt()) }
+            compose.runOnIdle { sessions.save(SessionRecord(0, 1_000, id, label, "C0:00:00:00:00:01", 1.0, samples, null, null, true)) }
+        }
+        compose.waitUntil(5000) { sessions.all.value.size == 2 && registry.devices.value.single().addresses.size == 2 }
+
+        tap("BLE")
+        tap("I miei Flipper")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasAnyDescendant(hasText("C0:00:00:00:00:02")) or hasText("C0:00:00:00:00:02"))
+        compose.onNodeWithText("C0:00:00:00:00:02").performScrollTo().assertIsDisplayed()
+        shot("ble-my-flippers")
+        compose.onNode(button("Esperimenti")).performScrollTo(); tap("Esperimenti")
+        // Newest first: the ordinary mode is the first row.
+        compose.onAllNodes(button("A"))[1].performScrollTo().performClick()
+        compose.onAllNodes(button("B"))[0].performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("A arriva più forte di B", substring = true).onFirst().performScrollTo().assertIsDisplayed()
+        shot("ble-comparison")
+        compose.onNodeWithText("Distribuzione dell'RSSI").performScrollTo()
+        shot("ble-comparison-distribution")
+        compose.runOnIdle { registry.forget(id) }
+        compose.waitUntil(5000) { registry.devices.value.isEmpty() && sessions.all.value.isEmpty() }
     }
 
     /** A .sub file shared by another app must open straight in the analysis. */

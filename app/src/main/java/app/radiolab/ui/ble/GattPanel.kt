@@ -39,8 +39,6 @@ private val KNOWN_SERVICES = VirtualDevices.ALL.flatMap { it.services }.associat
 
 internal fun serviceName(uuid: String): String? = KNOWN_SERVICES[uuid]?.name ?: KnownUuids.describe(uuid)
 
-private fun shortUuid(uuid: String) = if (uuid.endsWith("-0000-1000-8000-00805f9b34fb")) "0x" + uuid.substring(4, 8).uppercase() else uuid
-
 @Composable
 fun LogPanel(title: String, log: List<LogEntry>) = Panel(title) {
     if (log.isEmpty()) Small("Ancora nessun evento.")
@@ -77,7 +75,7 @@ internal fun GattPanel(s: BleState, d: SeenDevice) {
     }
     if (here && state.phase == ConnectionPhase.CONNECTED) for (service in state.services) {
         Panel(serviceName(service.uuid) ?: "Servizio non standard") {
-            Mono(shortUuid(service.uuid), color = Lab.TextDim)
+            Mono(KnownUuids.compact(service.uuid), color = Lab.TextDim)
             if (service.characteristics.isEmpty()) Small("Nessuna caratteristica.")
             for (c in service.characteristics) Characteristic(c, gatt::read, gatt::write, gatt::setNotify)
         }
@@ -91,7 +89,7 @@ private fun Characteristic(c: GattCharacteristic, onRead: (Int) -> Unit, onWrite
     var text by remember(c.id) { mutableStateOf("") }
     Column(Modifier.fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         Body(spec?.name ?: KnownUuids.describe(c.uuid) ?: "Caratteristica non standard")
-        Mono(shortUuid(c.uuid) + "   " + listOfNotNull(if (c.canRead) "lettura" else null, if (c.canWrite) "scrittura" else null, if (c.canNotify) "notifica" else null).joinToString(), color = Lab.TextDim)
+        Mono(KnownUuids.compact(c.uuid) + "   " + listOfNotNull(if (c.canRead) "lettura" else null, if (c.canWrite) "scrittura" else null, if (c.canNotify) "notifica" else null).joinToString(), color = Lab.TextDim)
         c.value?.let { v ->
             Mono("hex  ${Bytes.hex(v).ifEmpty { "(vuoto)" }}")
             if (spec != null) Reading("Valore", spec.codec.describe(v, spec.unit), color = Lab.AmberText)

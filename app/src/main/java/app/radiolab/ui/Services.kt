@@ -1,9 +1,15 @@
 package app.radiolab.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.radiolab.core.ble.AdPacket
+import app.radiolab.core.ble.AdParser
 import app.radiolab.core.ble.BeaconFormat
 import app.radiolab.core.ble.BeaconValues
 import app.radiolab.core.ble.DecodedBeacon
+import app.radiolab.core.ble.NameResolver
+import app.radiolab.core.ble.NameSource
+import app.radiolab.core.ble.ResolvedName
+import app.radiolab.core.ble.RssiSample
 import app.radiolab.core.gatt.DeviceSpec
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,11 +32,29 @@ class ReceivedPacket(
     val raw: ByteArray,
 )
 
+/** Radio details of the latest packet. A null value is one Android did not report. */
+class LinkInfo(
+    /** true for the packets every Bluetooth version understands, false for the extended ones of Bluetooth 5. */
+    val legacy: Boolean? = null,
+    val primaryPhy: String? = null,
+    val secondaryPhy: String? = null,
+    val setId: Int? = null,
+    /** Transmit power read from the header of extended packets, in dBm. */
+    val headerTxPower: Int? = null,
+    val periodicIntervalMillis: Double? = null,
+    val truncated: Boolean = false,
+    val randomAddress: Boolean? = null,
+)
+
 class SeenDevice(
     val address: String,
-    val name: String?,
+    /** Names found in the packets, and the one Android remembers for this address. */
+    val completeName: String?,
+    val shortName: String?,
+    val cachedName: String?,
     /** Latest valid RSSI. */
     val rssi: Int?,
+    val firstSeenMillis: Long,
     val lastSeenMillis: Long,
     val packetCount: Int,
     val connectable: Boolean,
@@ -38,8 +62,14 @@ class SeenDevice(
     val beacon: DecodedBeacon?,
     /** Oldest to newest. */
     val history: List<ReceivedPacket>,
+    val link: LinkInfo = LinkInfo(),
 ) {
+    /** Best name without the user's alias. */
+    val name: String? get() = resolveName(null).takeIf { it.source != NameSource.UNKNOWN }?.text
+    val packet: AdPacket by lazy { AdParser.parse(raw) }
     val fromFlipper: Boolean get() = beacon?.fromFlipper == true
+
+    fun resolveName(alias: String?): ResolvedName = NameResolver.resolve(completeName, shortName, cachedName, alias)
 }
 
 class ScanState(val readiness: RadioReadiness, val scanning: Boolean, val error: String? = null)
@@ -124,6 +154,42 @@ interface ExperimentService {
     fun setLessonCompleted(lesson: String, completed: Boolean)
 }
 
+/** A device the user declared as their own, with every address it was seen using. */
+class KnownDevice(val id: Long, val alias: String, val flipper: Boolean, val addresses: List<String>)
+
+/** Registered devices, stored only on this phone. */
+interface RegistryService {
+    val devices: StateFlow<List<KnownDevice>>
+    fun register(alias: String, flipper: Boolean, address: String)
+    fun update(id: Long, alias: String, flipper: Boolean)
+    /** An address belongs to one device at a time: linking it moves it. */
+    fun link(id: Long, address: String)
+    fun unlink(address: String)
+    /** Also deletes the sessions measured on the device. */
+    fun forget(id: Long)
+}
+
+/** RSSI samples of one device in one operating mode, taken at a known distance. */
+class SessionRecord(
+    val id: Long,
+    val createdMillis: Long,
+    val deviceId: Long,
+    val label: String,
+    val address: String,
+    val distanceMeters: Double,
+    val samples: List<RssiSample>,
+    /** Conditions of the transmission, needed to judge whether two sessions are comparable. */
+    val format: String?,
+    val txPower: Int?,
+    val legacy: Boolean?,
+)
+
+interface SessionService {
+    val all: StateFlow<List<SessionRecord>>
+    fun save(session: SessionRecord)
+    fun delete(id: Long)
+}
+
 class ImportedFile(val name: String, val text: String)
 
 interface FileService {
@@ -144,6 +210,8 @@ class Services(
     val peripheral: PeripheralService,
     val experiments: ExperimentService,
     val files: FileService,
+    val registry: RegistryService,
+    val sessions: SessionService,
 )
 
 val LocalServices = staticCompositionLocalOf<Services> { error("Servizi non disponibili") }

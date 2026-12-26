@@ -34,6 +34,10 @@ object AdTypes {
     const val SERVICE_DATA_16 = 0x16
     const val MANUFACTURER = 0xFF
 
+    fun flagNames(flags: Int): List<String> =
+        listOf("LE Limited Discoverable", "LE General Discoverable", "BR/EDR non supportato", "LE e BR/EDR insieme (controller)", "LE e BR/EDR insieme (host)")
+            .filterIndexed { i, _ -> (flags shr i) and 1 == 1 }
+
     fun name(type: Int): String = when (type) {
         0x01 -> "Flags"
         0x02 -> "UUID a 16 bit (elenco parziale)"
@@ -99,23 +103,57 @@ object Bytes {
     }
 }
 
-class AdPacket(val raw: ByteArray, val structures: List<AdStructure>, val error: String?) {
-    val name: String?
-        get() = structures.firstOrNull { it.type == AdTypes.COMPLETE_NAME || it.type == AdTypes.SHORT_NAME }
-            ?.let { String(it.data, Charsets.UTF_8) }
+enum class ServiceRole(val label: String) { OFFERED("offerto"), DATA("dati nel pacchetto"), REQUESTED("cercato") }
 
-    /** Advertised service UUIDs, in full form. */
-    val serviceUuids: List<String>
+class ServiceRecord(val uuid: String, val role: ServiceRole)
+
+/**
+ * Manufacturer data. The company identifier is only what the transmitter declares: anyone can write
+ * any number there, so it does not prove who made the device.
+ */
+class ManufacturerRecord(val companyId: Int, val data: ByteArray) {
+    val company: String? get() = KnownUuids.company(companyId)
+}
+
+class AdPacket(val raw: ByteArray, val structures: List<AdStructure>, val error: String?) {
+    val name: String? get() = completeName ?: shortName
+    val completeName: String? get() = text(AdTypes.COMPLETE_NAME)
+    val shortName: String? get() = text(AdTypes.SHORT_NAME)
+
+    private fun text(type: Int): String? = structures.firstOrNull { it.type == type }?.let { String(it.data, Charsets.UTF_8).trimEnd('\u0000') }?.takeIf { it.isNotBlank() }
+
+    /** Every service the packet mentions, with the reason why it appears. */
+    val services: List<ServiceRecord>
         get() = structures.flatMap { s ->
+            fun list(size: Int, role: ServiceRole) = (0 until s.data.size / size).map { ServiceRecord(uuidLe(s.data, it * size, size), role) }
+            fun data(size: Int) = if (s.data.size < size) emptyList() else listOf(ServiceRecord(uuidLe(s.data, 0, size), ServiceRole.DATA))
             when (s.type) {
-                0x02, 0x03 -> (0 until s.data.size / 2).map { KnownUuids.full(Bytes.u16le(s.data, 2 * it)) }
-                0x06, 0x07 -> (0 until s.data.size / 16).map { i ->
-                    val h = Bytes.hex(s.data.copyOfRange(16 * i, 16 * i + 16).reversedArray(), "").lowercase()
-                    "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}"
-                }
+                0x02, 0x03 -> list(2, ServiceRole.OFFERED)
+                0x04, 0x05 -> list(4, ServiceRole.OFFERED)
+                0x06, 0x07 -> list(16, ServiceRole.OFFERED)
+                0x14 -> list(2, ServiceRole.REQUESTED)
+                0x15 -> list(16, ServiceRole.REQUESTED)
+                0x1F -> list(4, ServiceRole.REQUESTED)
+                0x16 -> data(2)
+                0x20 -> data(4)
+                0x21 -> data(16)
                 else -> emptyList()
             }
         }
+
+    /** Advertised service UUIDs, in full form. */
+    val serviceUuids: List<String> get() = services.filter { it.role == ServiceRole.OFFERED }.map { it.uuid }
+
+    val flags: Int? get() = structures.firstOrNull { it.type == AdTypes.FLAGS && it.data.isNotEmpty() }?.let { Bytes.u8(it.data, 0) }
+    /** Power the transmitter claims, in dBm. */
+    val txPower: Int? get() = structures.firstOrNull { it.type == AdTypes.TX_POWER && it.data.isNotEmpty() }?.data?.get(0)?.toInt()
+    val manufacturers: List<ManufacturerRecord>
+        get() = structures.filter { it.type == AdTypes.MANUFACTURER && it.data.size >= 2 }.map { ManufacturerRecord(Bytes.u16le(it.data, 0), it.data.copyOfRange(2, it.data.size)) }
+
+    private fun uuidLe(d: ByteArray, from: Int, size: Int): String {
+        val h = Bytes.hex(d.copyOfRange(from, from + size).reversedArray(), "").lowercase()
+        return if (size == 16) "${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}" else KnownUuids.full(h.toLong(16))
+    }
 
     fun serviceData(uuid: Int): AdStructure? = structures.firstOrNull {
         it.type == AdTypes.SERVICE_DATA_16 && it.data.size >= 2 && Bytes.u16le(it.data, 0) == uuid
@@ -159,8 +197,7 @@ object AdParser {
         return when (s.type) {
             AdTypes.FLAGS -> {
                 val f = Bytes.u8(s.data, 0)
-                val names = listOf("LE Limited Discoverable", "LE General Discoverable", "BR/EDR non supportato", "LE e BR/EDR insieme (controller)", "LE e BR/EDR insieme (host)")
-                    .filterIndexed { i, _ -> (f shr i) and 1 == 1 }
+                val names = AdTypes.flagNames(f)
                 listOf(ByteField(o, s.data.size, "Flags", "0x%02X".format(f), "Bit attivi: " + names.joinToString().ifEmpty { "nessuno" } + "."))
             }
             AdTypes.COMPLETE_NAME, AdTypes.SHORT_NAME ->
@@ -191,6 +228,13 @@ object AdParser {
 }
 
 object KnownUuids {
+    // Tables from the bluetooth-numbers project (MIT); the names below take precedence.
+    private val services by lazy { table("services.tsv") }
+    private val companies by lazy { table("companies.tsv") }
+
+    private fun table(name: String): Map<Int, String> = KnownUuids::class.java.getResourceAsStream("/app/radiolab/core/ble/$name")!!
+        .bufferedReader().useLines { lines -> lines.associate { it.substringBefore('\t').toInt(16) to it.substringAfter('\t') } }
+
     fun short(uuid: Int): String? = when (uuid) {
         0x1800 -> "Generic Access"
         0x1801 -> "Generic Attribute"
@@ -221,7 +265,7 @@ object KnownUuids {
         0x2A6F -> "Humidity"
         0x2901 -> "Characteristic User Description"
         0x2902 -> "Client Characteristic Configuration (CCCD)"
-        else -> null
+        else -> services[uuid]
     }
 
     fun company(id: Int): String? = when (id) {
@@ -233,12 +277,19 @@ object KnownUuids {
         0x02E5 -> "Espressif"
         0x1337 -> "OpenEPaperLink (non ufficiale)"
         0xFFFF -> "Uso interno / prove"
-        else -> null
+        else -> companies[id]
     }
 
     private const val BASE = "-0000-1000-8000-00805f9b34fb"
 
-    fun full(uuid: Int): String = "0000%04x".format(uuid) + BASE
+    fun full(uuid: Int): String = full(uuid.toLong())
+    fun full(uuid: Long): String = "%08x".format(uuid) + BASE
+
+    /** Short form such as 0x180F when the UUID derives from the Bluetooth base, otherwise the full one. */
+    fun compact(uuid: String): String {
+        val u = uuid.lowercase()
+        return if (!u.endsWith(BASE)) u else "0x" + u.substring(0, 8).trimStart('0').padStart(4, '0').uppercase()
+    }
 
     /** Readable name of a 128-bit UUID, if it is a known one. */
     fun describe(uuid: String): String? {

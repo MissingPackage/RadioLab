@@ -90,13 +90,15 @@ fun InfoScreen(version: String) = Column(
     }
     Panel("Dati e riservatezza") {
         Body("L'app non usa Internet, non ha account e non legge la posizione. Android chiede il permesso di posizione perché i beacon BLE possono rivelarla.")
-        Body("Gli esperimenti restano sul telefono finché non li esporti.")
+        Body("Lo Scanner tiene in memoria ciò che riceve e lo dimentica quando chiudi l'app. Restano sul telefono solo i dispositivi che registri, le sessioni di confronto e gli esperimenti che salvi, finché non li elimini.")
+        Body("RadioLab non collega da solo indirizzi diversi allo stesso dispositivo: molti telefoni e accessori li cambiano apposta per non essere seguiti. Lo fai tu, per i tuoi.")
     }
     Panel("Uso corretto") {
         Body("Studia solo dispositivi tuoi o di laboratorio, protocolli documentati e dati sintetici. RadioLab non decifra, non clona e non ritrasmette segnali altrui.")
     }
     Panel("Riferimenti") {
         Body("I formati dei beacon sono verificati sul codice di BLE Beacon per Flipper Zero, github.com/steanlab/BLE-Beacon, e sulle specifiche pubbliche di BTHome, Eddystone e iBeacon.")
+        Body("Codici dei produttori e dei servizi Bluetooth: tabelle dei progetti bluetooth-numbers e bleak, licenza MIT. I codici più recenti possono mancare.")
         Body("Carattere dei numeri: JetBrains Mono, licenza SIL Open Font License 1.1.")
         Reading("Versione", version)
     }

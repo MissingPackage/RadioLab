@@ -12,9 +12,11 @@ import app.radiolab.core.gatt.SeriesKind
 import app.radiolab.core.gatt.VirtualDevices
 import app.radiolab.ui.AdvertiseOptions
 
-enum class BleTool(val label: String) { SCANNER("Scanner"), PACKETS("Pacchetti"), PERIPHERAL("Periferica virtuale"), GUIDE("Guida e limiti") }
+enum class BleTool(val label: String) { SCANNER("Scanner"), PACKETS("Pacchetti"), EXPERIMENTS("Esperimenti"), PERIPHERAL("Periferica virtuale"), GUIDE("Guida e limiti") }
 
-enum class DeviceFilter(val label: String) { ALL("Tutti"), FLIPPER("Flipper"), BEACON("Beacon noti") }
+enum class DeviceFilter(val label: String) { ALL("Tutti"), FLIPPER_BEACON("Flipper BLE Beacon"), MY_FLIPPERS("I miei Flipper"), BEACON("Tutti i beacon") }
+
+enum class SortBy(val label: String) { DEFAULT("Prima i Flipper"), RSSI("RSSI"), NAME("Nome"), PACKETS("Pacchetti"), LAST_SEEN("Ultimo ricevuto") }
 
 enum class ByteBase(val label: String) { HEX("Hex"), BIN("Binario"), DEC("Decimale") }
 
@@ -29,6 +31,12 @@ class BleState {
     var filter by mutableStateOf(DeviceFilter.ALL)
     var selected by mutableStateOf<String?>(null)
     var showGatt by mutableStateOf(false)
+    var search by mutableStateOf("")
+    var sort by mutableStateOf(SortBy.DEFAULT)
+    /** After this silence a device moves from the active ones to the past ones. */
+    var timeoutSeconds by mutableStateOf(30)
+
+    val experiment = ExperimentState()
 
     // Packets
     var packetText by mutableStateOf("4001620CBC0E431800020C08023606")

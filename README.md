@@ -13,7 +13,7 @@ A radio lab for Android: Bluetooth Low Energy, signals, Sub-GHz and statistics, 
 | Section | What it does |
 |---|---|
 | **Course** (Corso) | 18 lessons in 4 chapters. Each has an intuitive explanation, the maths, an interactive plot, a practical experiment, expected observations, exercises with numeric checking, and solutions. |
-| **BLE** | Scanning, RSSI over time, packets explained byte by byte, diff between consecutive packets, GATT exploration, virtual peripheral (advertising and GATT server). |
+| **BLE** | Scanning with search, sorting and per-device statistics, advertising metadata, a registry of your own devices, comparison of operating modes, packets explained byte by byte, diff between consecutive packets, GATT exploration, virtual peripheral (advertising and GATT server). |
 | **Signals** (Segnali) | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
 | **Sub-GHz** | Imports Flipper RAW `.sub` files and studies durations, histograms, clusters, jitter and autocorrelation. Documented synthetic protocols with a virtual transmitter and receiver. |
 | **Statistics** (Statistica) | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
@@ -36,7 +36,7 @@ Every value carries a label: **measured** (misurato), **declared** (dichiarato) 
 
 1. On the phone, download [RadioLab.apk](../../raw/apk/RadioLab.apk).
 2. Android asks you to allow installs from this source: accept and install.
-3. On the first BLE scan, grant the "Nearby devices" and "Location" permissions and keep location turned on. Android requires it because beacons can reveal where you are. The app does not read your location.
+3. On the first BLE scan, grant the "Nearby devices" and "Location" permissions and keep location turned on. Android requires it because beacons can reveal where you are. The app does not read your location and has no network permission: everything stays on the phone.
 
 Android 8.0 or later is required.
 
@@ -45,6 +45,20 @@ Android 8.0 or later is required.
 1. On the Flipper open the **BLE Beacon** app and choose BTHome V2. The device advertises as `FZ BTH2`.
 2. In RadioLab open **BLE**, start the scan and tap `FZ BTH2`.
 3. Look at the explained bytes and at the diff with the previous packet: changed bytes are highlighted.
+
+### Telling your Flipper apart
+
+The Flipper looks like two different devices: the BLE Beacon app uses names starting with `FZ` and its own address, while ordinary Bluetooth advertises the Flipper's name from another address. Open each one in the scanner and tap **È il mio Flipper** the first time, then link the second address to the same device. Both then show up under **I miei Flipper**.
+
+RadioLab never links addresses by itself. A name, a company identifier or a service UUID can be copied by anyone, and many devices change address on purpose so they cannot be followed. The app shows where each name comes from: complete or shortened name in the packet, Android's memory, your alias.
+
+### Comparing two modes
+
+**BLE → Esperimenti** records labelled sessions at a known distance and compares the received power of two groups, in dB and as a power ratio, with confidence intervals.
+
+- Consecutive RSSI values are correlated, so intervals use the effective sample size.
+- With at least two sessions per group the comparison runs on session means, which also accounts for the change from one placement to the next.
+- The app warns when distance, declared power or type of advertising differ between the groups.
 
 Quirks checked against the [BLE Beacon source code](https://github.com/steanlab/BLE-Beacon):
 
@@ -84,4 +98,6 @@ RadioLab is a teaching tool. Use it with your own or lab devices, documented pro
 
 - [BLE Beacon for Flipper Zero](https://github.com/steanlab/BLE-Beacon), used as the reference to verify the parsers.
 - Public specifications of BTHome, Eddystone and iBeacon.
+- [Flipper Zero firmware](https://github.com/flipperdevices/flipperzero-firmware), for the service advertised in ordinary Bluetooth mode.
+- Bluetooth company and service names from [bluetooth-numbers](https://github.com/koenvervloesem/bluetooth-numbers) and [bleak](https://github.com/hbldh/bleak), MIT licences in `licenses/`.
 - JetBrains Mono, [SIL Open Font License 1.1](licenses/JetBrainsMono-OFL.txt).

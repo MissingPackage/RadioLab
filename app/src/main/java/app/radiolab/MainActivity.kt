@@ -17,7 +17,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +28,8 @@ import androidx.lifecycle.ViewModel
 import app.radiolab.data.AndroidFiles
 import app.radiolab.data.LabDatabase
 import app.radiolab.data.RoomExperiments
+import app.radiolab.data.RoomRegistry
+import app.radiolab.data.RoomSessions
 import app.radiolab.radio.AndroidGattClient
 import app.radiolab.radio.AndroidPeripheral
 import app.radiolab.radio.AndroidScanner
@@ -45,10 +49,11 @@ class RadioLabApplication : Application() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val radio by lazy { Radio(this) }
     val files by lazy { AndroidFiles(this, scope) }
+    private val dao by lazy { LabDatabase.open(this).dao() }
     val services by lazy {
         Services(
             AndroidScanner(radio), AndroidGattClient(this, radio), AndroidPeripheral(this, radio),
-            RoomExperiments(LabDatabase.open(this).dao(), scope, files::say), files,
+            RoomExperiments(dao, scope, files::say), files, RoomRegistry(dao, scope), RoomSessions(dao, scope),
         )
     }
 }
@@ -76,6 +81,10 @@ class MainActivity : ComponentActivity(), Radio.Host {
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         val mono = FontFamily(Font(R.font.jetbrains_mono_regular), Font(R.font.jetbrains_mono_bold, FontWeight.Bold))
         setContent {
+            // With the screen off Android stops delivering unfiltered scan results.
+            val view = LocalView.current
+            val recording = model.state.ble.experiment.recording != null
+            DisposableEffect(recording) { view.keepScreenOn = recording; onDispose { view.keepScreenOn = false } }
             RadioLabTheme(mono) {
                 Box(Modifier.fillMaxSize().background(Lab.Background).safeDrawingPadding()) {
                     RadioLabApp(model.state, app.services, version) { enabled, onBack -> BackHandler(enabled, onBack) }
