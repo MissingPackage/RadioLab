@@ -63,6 +63,26 @@ def show(frequency, snr):
 
 Start from the example *Interactive notebook*. The files are ordinary `.ipynb` and open in Jupyter with their results.
 
+### Devices
+
+Programs listen to Bluetooth devices, connect to them and talk to a Flipper Zero, without a computer:
+
+```python
+from radiolab import ble, flipper, plot
+
+recording = ble.record_rssi("My Flipper", duration=20)
+plot.line(recording, title="Received power")
+
+with flipper.connect("My Flipper") as device:
+    print(device.info()["firmware_version"], device.battery().level, "%")
+    for file in device.storage.list("/ext/apps/Scripts"):
+        print(file.name, file.size)
+```
+
+`"My Flipper"` is the name you gave it in the registry of the app. Listening sends nothing. Before a program connects to a device you have not registered, writes to one, creates files or starts an app, the app asks you; before replacing or deleting a file it asks every time. The first connection to a Flipper shows a code to type on the phone. Start from the examples *Live RSSI* and *My Flipper*.
+
+This part follows the sources of the firmware and is tested with simulated devices. It has not been tried on a real Flipper yet.
+
 Programs run in a process of their own, so an endless loop or a crash does not take the app down. That is not a security barrier: a program can do whatever the app can do. Run only code you trust.
 
 ## Installing

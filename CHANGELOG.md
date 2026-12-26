@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.2.0
+
+### Added
+- `radiolab.ble`: programs listen to advertisements as they arrive, record the RSSI of a device, connect, list services, read, write and receive notifications. Everything also works with `async` and `await`.
+- `radiolab.flipper`: the Flipper Zero over Bluetooth, with no computer and no cable. Information about hardware and firmware, version of the protocol, battery, space, folders, reading and writing files with a comparison of the checksums, starting apps.
+- `radiolab.devices` and `radiolab.archive`: the registered devices and the saved measurements, as arrays. Programs can add measurements of their own, marked as measured or computed.
+- `plot.live`: a plot that follows the data while they arrive.
+- `widgets.Device`: a menu of the registered devices.
+- Questions on the screen before a program connects to a device that is not registered, writes to a device, or creates files and starts apps on a Flipper. Replacing and deleting files is asked every time.
+- `await` directly in cells and in the console.
+- Two examples: *Live RSSI* and *My Flipper*.
+
+### Changed
+- Text printed by a program appears at once, even while the program waits.
+- The screens and the programs use the same connection code, with retries on the errors that Android gives at random.
+
+The communication with the Flipper follows the sources of the firmware and is tested with a simulated Flipper. It has not been tried on a real one yet.
+
 ## 2.1.0
 
 ### Added

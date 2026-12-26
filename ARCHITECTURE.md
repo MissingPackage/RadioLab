@@ -27,7 +27,28 @@ app process                                   :python process
 - **Protocol.** Each frame is two lengths, a JSON header and a binary block (`Frames.kt`, `protocol.py`). Arrays of a plot travel as doubles in the block. Long series are reduced to the extremes of each interval before being sent.
 - **Stop.** The host raises `KeyboardInterrupt` in the program. If it has not ended after 2.5 seconds the process is killed; the next run starts a new one and the variables are lost, which the console says.
 - **One implementation for each parser.** BLE, BTHome, `.sub` and synthetic protocols exist only in Kotlin. From Python they are reached with calls over the same socket (`AppFunctions.kt`), so a packet reads the same in the scanner and in a program. NumPy does the arrays and the signal processing on the Python side.
+- **Devices.** `DeviceFunctions.kt` carries out what programs ask of the radio, of a Flipper and of the archive. It knows only interfaces: `LabRadio`, `UserGate` and `LabArchive`. The app implements them with Android, the tests with simulated devices. What a program has opened is closed when it ends or is stopped.
 - **Testable without Android.** `PythonConnector` hides how the process starts. In the tests it is an ordinary Python on the computer, with the same host and the same protocol.
+
+### Permission to act
+
+| Action | Question to the user |
+|---|---|
+| Listening | none: nothing is sent |
+| Connecting to a registered device | none |
+| Connecting to another device | once for each program |
+| Writing to a characteristic, creating files, starting an app | once for each program and device, for each app |
+| Replacing, renaming or deleting a file that the program did not create | every time |
+
+A question that waits does not count towards the time limit, and stopping the program withdraws it. The questions protect from mistakes. They are no barrier against a hostile program, which runs with the permissions of the app.
+
+### Flipper Zero
+
+`core/flipper` holds the remote control protocol: messages written by hand from the published `.proto` files (`Proto.kt`, `Rpc.kt`), the serial service with its flow control (`FlipperPort.kt`) and the operations (`FlipperClient.kt`). `FlipperHub` keeps one connection for each Flipper and shares it.
+
+- The phone may send only as many bytes as the Flipper has declared free. The Flipper declares its buffer again only when it is empty, so the client spends exactly the credit received.
+- A message is always sent whole, even if the program that asked for it is stopped, or the next one could not be read.
+- A file is written under a temporary name, compared by MD5 and only then renamed: an interrupted transfer never leaves half a file in place of a good one.
 
 ### Notebooks
 

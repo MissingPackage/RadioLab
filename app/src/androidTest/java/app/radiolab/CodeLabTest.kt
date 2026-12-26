@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
@@ -18,6 +19,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.radiolab.core.code.Example
+import app.radiolab.core.devices.AccessKind
+import app.radiolab.core.devices.AccessRequest
 import app.radiolab.core.notebook.CellOutput
 import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.python.PlotSeries
@@ -415,5 +418,45 @@ class CodeLabTest {
         compose.runOnUiThread { notebook.restore() }
         assertEquals("1 / 0", notebook.cells.last().document.text)
         compose.waitForIdle()
+    }
+
+    @Test fun programsUseTheArchiveAndTheRegistryOfTheApp() {
+        project(
+            """
+            import numpy as np
+            from radiolab import archive, devices
+            print(len(devices.own()), "devices")
+            archive.save("From a program", measured=False, summary="test", time_s=[0, 1, 2], rssi_dbm=[-50, np.nan, -52])
+            data = archive.load("From a program")
+            print(data.columns, data.rssi_dbm, data.measured)
+            """,
+        )
+        assertEquals(RunOutcome.DONE, run().outcome)
+        assertTrue(console(), "[-50.  nan -52.] False" in console())
+        compose.runOnUiThread { app.services.experiments.all.value.filter { it.title == "From a program" }.forEach { app.services.experiments.delete(it.id) } }
+    }
+
+    @Test fun aProgramWaitsForTheAnswerOfTheUser() {
+        val gate = app.services.gate
+        val request = AccessRequest(AccessKind.DELETE, "Flipper Test", "80:E1:26:00:00:01", "/ext/apps_data/radiolab/old.json")
+        fun answer(tapping: String): Boolean {
+            val answer = java.util.concurrent.FutureTask { gate.allow(request) }
+            Thread(answer).start()
+            compose.waitUntil(5000) { gate.question.value != null }
+            compose.onNodeWithText(request.detail).assertExists()
+            if (tapping == tr("Consenti", "Allow")) shot("question")
+            tap(tapping)
+            return answer.get(5, java.util.concurrent.TimeUnit.SECONDS)
+        }
+        assertTrue(answer(tr("Consenti", "Allow")))
+        assertFalse(answer(tr("Non consentire", "Do not allow")))
+
+        // Stopping the program takes its question off the screen.
+        val stopped = Thread { try { gate.allow(request) } catch (_: InterruptedException) { } }.apply { start() }
+        compose.waitUntil(5000) { gate.question.value != null }
+        stopped.interrupt()
+        compose.waitUntil(5000) { gate.question.value == null }
+        compose.waitForIdle()
+        compose.onNodeWithText(request.detail).assertDoesNotExist()
     }
 }

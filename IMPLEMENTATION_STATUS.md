@@ -1,6 +1,6 @@
 # Implementation status
 
-State at version 2.1.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android.
+State at version 2.2.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
 
 ## Code section
 
@@ -15,13 +15,16 @@ State at version 2.1.0. "Emulator" means that an automatic test exercises the re
 | Stop, forced stop, time limit, crash of the interpreter, restart | done | computer, emulator |
 | Interactive plots, full screen, CSV and SVG export; Matplotlib as pictures | done | computer, emulator |
 | Notebooks: cells, Markdown, formulas, tables, errors, running, restoring | done | computer, emulator |
-| Controls: slider, range, menu, checkbox, button, number, text, file | done | computer; slider on the emulator |
+| Controls: slider, range, menu, checkbox, button, number, text, file, registered device | done | computer; slider on the emulator |
 | `.ipynb` files read and written, `.py` export | done | computer, written files validated with Jupyter's `nbformat` |
 | Library guide in two languages, packages installed | done | emulator |
 | `radiolab.signals`, `dsp`, `stats`, `plot`, `widgets`, `subghz`, `protocols`, `files` | done | computer |
-| `radiolab.ble`, `flipper`, `archive`, `experiment`, `devices` | not started | 2.2 to 2.4 |
+| `radiolab.ble`: listening, recording, connecting, reading, writing, notifications, `async` | done | simulated devices; **not yet on a phone** |
+| `radiolab.flipper`: information, battery, files, apps | done | simulated Flipper; **not yet with a real one** |
+| `radiolab.devices`, `radiolab.archive` | done | computer, emulator |
+| Questions before a program touches a device | done | computer, emulator |
+| `radiolab.experiment` | not started | 2.4 |
 | JavaScript for the Flipper | not started | 2.3; files can be edited, with colouring, but not sent |
-| Control that chooses a BLE device | not started | 2.2, with the BLE functions |
 
 ## Known limits
 
@@ -29,6 +32,8 @@ State at version 2.1.0. "Emulator" means that an automatic test exercises the re
 - Programs run while the app is open. If Android closes the app in the background, the program ends with it.
 - Notebooks do not run Jupyter's own widgets (`ipywidgets`), HTML or JavaScript output: these are kept in the file and shown as text. Jupyter's own commands, such as `%timeit` or `!ls`, are skipped with a notice.
 - The formulas cover the usual LaTeX mathematics, not packages or macros.
+- Programs listen while the screen is on: Android delivers no advertisements when it is off, so the app keeps the screen on while a program listens.
+- One program at a time, and one connection to each Flipper, shared by programs and screens.
 - Suggestions do not know the type of variables.
 - Packages written in C cannot be added on the phone; `pip` is not available. Modules in pure Python can be copied into a project.
 - The interpreter is isolated from crashes, not from malicious code: see [ARCHITECTURE.md](ARCHITECTURE.md#python).
@@ -41,6 +46,7 @@ State at version 2.1.0. "Emulator" means that an automatic test exercises the re
 | BLE scanning | done | on a phone |
 | Device registry, comparison of modes | done | emulator with recorded sessions |
 | GATT client, advertising, GATT server | done | not yet on a phone |
+| Pairing with a Flipper and its remote control protocol | done | follows the sources of the official firmware and of RogueMaster; not yet with a real Flipper |
 | Transmission below 1 GHz | impossible on a phone | |
 
 - An emulator has no real BLE radio.
