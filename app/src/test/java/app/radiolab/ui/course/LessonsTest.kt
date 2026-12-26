@@ -21,7 +21,7 @@ class LessonsTest {
         for ((a, b) in italian zip english) {
             assertEquals(a.exercises.map { it.answer }, b.exercises.map { it.answer })
             assertNotEquals("${a.id}: explanation", a.intuition, b.intuition)
-            for ((x, y) in a.exercises zip b.exercises) assertNotEquals("${a.id}: solution", x.solution, y.solution)
+            for ((x, y) in a.exercises zip b.exercises) assertNotEquals("${a.id}: question", x.question, y.question)
         }
         assertEquals(173568.0, parseNumber("173,568")!!, 0.0)
         assertEquals(0.675, parseNumber("0,675")!!, 0.0)

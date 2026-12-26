@@ -1,0 +1,323 @@
+"""The interpreter session: runs code, captures what it prints, stops it on request."""
+
+import ast
+import builtins
+import ctypes
+import io
+import linecache
+import os
+import platform
+import queue
+import sys
+import threading
+import time
+import traceback
+import types
+
+from . import bridge, inspection
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_FLUSH_SECONDS = 0.04
+_FLUSH_CHARS = 8192
+_real_sleep = time.sleep
+
+
+class _Stream(io.TextIOBase):
+    """Collects small writes and sends them together, so that a print loop does not flood the app."""
+
+    def __init__(self, host, name):
+        self._host = host
+        self._name = name
+        self._parts = []
+        self._size = 0
+        self._last = 0.0
+        self._lock = threading.RLock()
+
+    encoding = "utf-8"
+    errors = "strict"
+
+    def writable(self):
+        return True
+
+    def write(self, text):
+        if not isinstance(text, str):
+            raise TypeError("write() argument must be str, not " + type(text).__name__)
+        with self._lock:
+            self._parts.append(text)
+            self._size += len(text)
+            due = self._size >= _FLUSH_CHARS or time.monotonic() - self._last >= _FLUSH_SECONDS
+        if due:
+            self.flush()
+        return len(text)
+
+    def flush(self):
+        with self._lock:
+            text = "".join(self._parts)
+            self._parts = []
+            self._size = 0
+            self._last = time.monotonic()
+            # Sent while holding the lock: two threads printing must not swap their texts.
+            for i in range(0, len(text), 1 << 20):
+                self._host.emit({"type": self._name, "text": text[i:i + (1 << 20)]})
+
+
+class _Input(io.TextIOBase):
+    """Standard input: every line is asked to the user."""
+
+    def __init__(self, host):
+        self._host = host
+
+    def readable(self):
+        return True
+
+    def readline(self, size=-1):
+        return self._host.ask("") + "\n"
+
+
+class Host:
+    def __init__(self, channel, home):
+        self.channel = channel
+        self.home = home
+        self._jobs = queue.Queue()
+        self._answers = queue.Queue()
+        self._guard = threading.Lock()
+        self._running = None
+        self._last_run = 0
+        self._console_count = 0
+        self._projects = set()
+        self._namespace = None
+        self._thread = threading.Thread(target=self._work, name="python", daemon=True)
+
+    # Life of the process
+
+    def serve(self):
+        """Runs until the app closes the channel."""
+        bridge.attach(self)
+        self._out = _Stream(self, "stdout")
+        self._err = _Stream(self, "stderr")
+        sys.stdout, sys.stderr, sys.stdin = self._out, self._err, _Input(self)
+        builtins.input = self._input
+        time.sleep = self._sleep
+        os.environ.setdefault("MPLBACKEND", "module://radiolab_host.pictures")
+        os.environ.setdefault("MPLCONFIGDIR", os.path.join(self.home, "matplotlib"))
+        self._fresh_namespace(None)
+        # Deep recursion inside C extensions needs more than the default stack of a secondary thread.
+        threading.stack_size(16 * 1024 * 1024)
+        self._thread.start()
+        threading.stack_size(0)
+        self.channel.send({
+            "type": "hello", "python": platform.python_version(), "machine": platform.machine(),
+            "pid": os.getpid(), "page_size": os.sysconf("SC_PAGE_SIZE"),
+        })
+        while True:
+            message = self.channel.receive()
+            if message is None:
+                return
+            header, blob = message
+            kind = header.get("type")
+            if kind == "stop":
+                self._stop(header.get("run"))
+            elif kind == "input":
+                self._answers.put(header.get("text", ""))
+            elif kind == "configure":
+                bridge.settings.update(header.get("settings", {}))
+            elif kind == "reply":
+                bridge.answered(header, blob)
+            else:
+                self._jobs.put(header)
+
+    def _work(self):
+        while True:
+            try:
+                self._handle(self._jobs.get())
+            except KeyboardInterrupt:
+                pass  # A stop that arrived just after the run had ended.
+            except BaseException:  # noqa: B036 - the session must outlive any mistake in the host itself
+                self.emit({"type": "stderr", "text": traceback.format_exc()})
+
+    def _handle(self, job):
+        kind = job.get("type")
+        if kind == "run":
+            self._run(job)
+        elif kind == "reset":
+            self._fresh_namespace(None)
+            self._forget_modules()
+            self.emit({"type": "variables", "variables": []})
+        elif kind == "variables":
+            self.emit({"type": "variables", "variables": inspection.variables(self._namespace)})
+        elif kind == "packages":
+            self.emit({"type": "packages", "packages": inspection.packages()})
+
+    def emit(self, header, blob=b""):
+        header.setdefault("run", self._last_run)
+        self.channel.send(header, blob)
+
+    # Running code
+
+    def _run(self, job):
+        run = job["run"]
+        project = job.get("project")
+        with self._guard:
+            self._running = run
+            self._last_run = run
+        while not self._answers.empty():
+            self._answers.get_nowait()
+        self.emit({"type": "started"})
+        start = time.perf_counter()
+        try:
+            status = self._attempt(job, project)
+        except KeyboardInterrupt:
+            status = "stopped"
+        while True:
+            try:
+                with self._guard:
+                    self._running = None
+                    # Forget a stop requested too late, so that it cannot hit the next run.
+                    ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(threading.get_ident()), None)
+                break
+            except KeyboardInterrupt:
+                status = "stopped"
+        seconds = time.perf_counter() - start
+        try:
+            self.emit({"type": "variables", "variables": inspection.variables(self._namespace)})
+        finally:
+            self.emit({"type": "finished", "status": status, "seconds": seconds, "memory": inspection.memory()})
+
+    def _attempt(self, job, project):
+        try:
+            try:
+                self._execute(job, project)
+            finally:
+                self._out.flush()
+                self._err.flush()
+        except KeyboardInterrupt:
+            return "stopped"
+        except SystemExit as e:
+            if e.code in (None, 0):
+                return "ok"
+            self.emit({"type": "error", "kind": "SystemExit", "message": str(e.code), "frames": [], "text": f"SystemExit: {e.code}"})
+        except BaseException as e:  # noqa: B036 - whatever the user's code raises is reported, not propagated
+            self.emit(self._describe(e))
+        else:
+            return "ok"
+        return "error"
+
+    def _execute(self, job, project):
+        code = job["code"]
+        mode = job["mode"]
+        if project:
+            self._projects.add(project)
+            os.makedirs(project, exist_ok=True)
+            os.chdir(project)
+            sys.path[:] = [project] + [p for p in sys.path if p not in self._projects and p != ""]
+        if mode == "file":
+            path = job["path"]
+            self._forget_modules()
+            self._fresh_namespace(path)
+            sys.argv = [path]
+            # The editor's text, which may not have reached the disk, is what tracebacks must quote.
+            for name in [k for k, v in linecache.cache.items() if len(v) == 4 and v[1] is None and not k.startswith("<")]:
+                del linecache.cache[name]
+            linecache.checkcache()
+            linecache.cache[path] = (len(code), None, code.splitlines(True), path)
+            exec(compile(code, path, "exec", dont_inherit=True), self._namespace)
+            return
+        # Selections and console lines work on the variables left by the last run.
+        self._console_count += 1
+        name = f"<{mode} {self._console_count}>"
+        lines = code.splitlines(True)
+        linecache.cache[name] = (len(code), None, lines, name)
+        tree = ast.parse(code, name)
+        last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
+        exec(compile(tree, name, "exec", dont_inherit=True), self._namespace)
+        if last is not None:
+            value = eval(compile(ast.Expression(last.value), name, "eval", dont_inherit=True), self._namespace)
+            if value is not None:
+                self._namespace["_"] = value
+                self._out.flush()
+                self.emit({"type": "value", "text": inspection.full_repr(value)})
+
+    def _fresh_namespace(self, path):
+        module = types.ModuleType("__main__")
+        if path:
+            module.__file__ = path
+        module.__builtins__ = builtins
+        sys.modules["__main__"] = module
+        self._namespace = module.__dict__
+
+    def _forget_modules(self):
+        """The project's own modules are read again at every run, so that edits take effect."""
+        roots = tuple(p.rstrip(os.sep) + os.sep for p in self._projects)
+        if not roots:
+            return
+        for name, module in list(sys.modules.items()):
+            file = getattr(module, "__file__", None)
+            if name != "__main__" and file and os.path.abspath(file).startswith(roots):
+                del sys.modules[name]
+
+    def _describe(self, error):
+        frames = []
+        for f in traceback.extract_tb(error.__traceback__):
+            path = f.filename
+            if os.path.abspath(path).startswith(_HERE + os.sep) or path.startswith("<frozen"):
+                continue
+            own = path.startswith("<") or any(path.startswith(p.rstrip(os.sep) + os.sep) for p in self._projects)
+            frames.append({"file": path, "line": f.lineno, "function": f.name, "source": (f.line or "").strip(), "own": own})
+        if isinstance(error, SyntaxError) and error.filename:
+            frames.append({
+                "file": error.filename, "line": error.lineno or 1, "function": "", "source": (error.text or "").strip(), "own": True,
+                "column": error.offset or 0,
+            })
+        try:
+            message = error.msg if isinstance(error, SyntaxError) else str(error)
+        except Exception:
+            message = "(the exception cannot be shown)"
+        kind = type(error).__name__
+        lines = ["Traceback (most recent call last):"] if frames else []
+        for f in frames:
+            lines.append(f'  File "{f["file"]}", line {f["line"]}' + (f', in {f["function"]}' if f["function"] else ""))
+            if f["source"]:
+                lines.append("    " + f["source"])
+        lines.append(f"{kind}: {message}" if message else kind)
+        cause = error.__cause__ or (None if error.__suppress_context__ else error.__context__)
+        result = {"type": "error", "kind": kind, "message": message, "frames": frames[-60:], "text": "\n".join(lines)}
+        if cause is not None:
+            result["cause"] = f"{type(cause).__name__}: {cause}"
+        return result
+
+    # Stopping and waiting
+
+    def _stop(self, run):
+        """Raises KeyboardInterrupt in the running code. A long call inside C code notices only when it returns:
+        if it does not, the app ends this whole process."""
+        with self._guard:
+            if self._running is None or (run is not None and run != self._running):
+                return
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(self._thread.ident), ctypes.py_object(KeyboardInterrupt))
+
+    def _sleep(self, seconds):
+        """time.sleep in short steps, because a stop is noticed only between two instructions."""
+        if seconds < 0:
+            raise ValueError("sleep length must be non-negative")
+        end = time.monotonic() + seconds
+        if seconds > 0.05 and threading.get_ident() == self._thread.ident:
+            self._out.flush()
+        while True:
+            left = end - time.monotonic()
+            if left <= 0.05:
+                if left > 0:
+                    _real_sleep(left)
+                return
+            _real_sleep(0.05)
+
+    def ask(self, prompt):
+        self._out.flush()
+        self.emit({"type": "input", "prompt": prompt})
+        while True:
+            try:
+                return self._answers.get(timeout=0.05)
+            except queue.Empty:
+                continue
+
+    def _input(self, prompt=""):
+        return self.ask(str(prompt))
