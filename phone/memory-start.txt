@@ -1,0 +1,67 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 90572 Realtime: 90572
+
+** MEMINFO in pid 4527 [app.radiolab.edu] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    10707    10660        0        0    14560    23412    17670     1645
+  Dalvik Heap    11560    11432        0        0    19372     8592     4296     4296
+ Dalvik Other    11986    11900        0        0    12936                           
+        Stack      504      504        0        0      512                           
+       Ashmem       10        0        0        0      604                           
+    Other dev       13        0       12        0      248                           
+     .so mmap     2544      284      432        0    39512                           
+    .jar mmap      897        0        0        0    33756                           
+    .apk mmap      165        0        0        0     1460                           
+    .ttf mmap       84        0        0        0      508                           
+    .dex mmap    21085        0    21076        0    21928                           
+    .oat mmap      330        0        0        0    10672                           
+    .art mmap     1089      632        0        0    31888                           
+   Other mmap      103        4       32        0     1308                           
+      Unknown      556      552        0        0     1508                           
+        TOTAL    61633    35968    21552        0   190772    32004    21966     5941
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    12064                          51260
+         Native Heap:    10660                          14560
+                Code:    21792                         107988
+               Stack:      504                            512
+            Graphics:        0                              0
+       Private Other:    12500
+              System:     4113
+             Unknown:                                   16452
+ 
+           TOTAL PSS:    61633            TOTAL RSS:   190772      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:        8         ViewRootImpl:        1
+         AppContexts:        7           Activities:        1
+              Assets:       20        AssetManagers:        0
+       Local Binders:       15        Proxy Binders:       53
+       Parcel memory:        4         Parcel count:       18
+    Death Recipients:        0             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):      655                             61
+ Other (nonmalloced):       79                             58
+   Bitmap (malloced):        9                             29
+ 
+ SQL
+         MEMORY_USED:      288
+  PAGECACHE_OVERFLOW:       88          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       48             37     5    59     6  /data/user/0/app.radiolab.edu/databases/radiolab.db
+         4       16                    0     0     0    (attached) temp
+         4       48             37     1    15     2  /data/user/0/app.radiolab.edu/databases/radiolab.db (2)
+         4       48             82     7    24     7  /data/user/0/app.radiolab.edu/databases/radiolab.db (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             12           102           114  /data/user/0/app.radiolab.edu/databases/radiolab.db

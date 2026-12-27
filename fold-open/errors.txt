@@ -1,0 +1,400 @@
+12-27 01:26:18.526  5139  5139 E rdv     : 	at aght.run(PG:3)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at aggj.run(PG:42)
+12-27 01:26:18.526  5139  5139 E rdv     : Caused by: afvx: errorCode: 65586, engine: 2
+12-27 01:26:18.526  5139  5139 E rdv     : 	at abhl.hv(PG:6)
+12-27 01:26:18.526  5139  5139 E rdv     : 	... 14 more
+12-27 01:26:18.526  5139  5139 E rdv     : Caused by: afvt: errorCode: 401, engine: 2
+12-27 01:26:18.526  5139  5139 E rdv     : 	at rds.b(PG:30)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at abii.hJ(PG:11)
+12-27 01:26:18.526  5139  5139 E rdv     : 	at ahbi.d(PG:129)
+12-27 01:26:18.526  5139  5139 E rdv     : 	... 12 more
+12-27 01:26:18.647   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:19.576   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:19.683   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:19.783   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:19.887   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:19.991   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.096   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.119  5650  5650 E olab.edu:python: Not starting debugger since process cannot load the jdwp agent.
+12-27 01:26:20.200   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.303   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.407   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.512   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.619   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.725   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.828   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:20.931   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:21.035   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:21.139   478  5638 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:50.103   478  5700 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:26:50.797  5713  5713 E olab.edu:python: Not starting debugger since process cannot load the jdwp agent.
+12-27 01:26:54.287  5739  5739 E oid.apps.photos: Not starting debugger since process cannot load the jdwp agent.
+12-27 01:26:54.505  5739  5757 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.
+12-27 01:26:55.522   680  1246 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms.supervision, role: android.app.role.SYSTEM_SUPERVISION
+12-27 01:26:55.533  1294  1294 E SmsApplication: com.google.android.apps.messaging lost android:read_cell_broadcasts:  (fixing)
+12-27 01:26:55.560  1294  1294 E SmsApplication: com.google.android.apps.messaging lost android:read_cell_broadcasts:  (fixing)
+12-27 01:26:55.564   680  1246 E RoleControllerServiceImpl: Default/fallback role holder package doesn't qualify for the role, package: com.google.android.gms, role: android.app.role.WALLET
+12-27 01:27:00.342  1112  1231 E FrameTracker: force finish cuj, time out: J<SPLASHSCREEN_EXIT_ANIM>
+12-27 01:27:09.229  3716  3868 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.229  3716  3868 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.229  3716  3868 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.229  3716  3868 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.229  3716  3868 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.250  3716  3878 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.250  3716  3878 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.250  3716  3878 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.251  3716  3878 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.251  3716  3878 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.251  3716  3878 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.262  3716  3878 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.262  3716  3878 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.262  3716  3878 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.263  3716  3868 E BugleRcs: RcsEngineLifecycleManagerV2: RcsServiceConnectionException was raised while waiting to connect to RcsEngineLifecycleServiceV2
+12-27 01:27:09.263  3716  3868 E BugleRcs: cumf: RcsServiceConnectionException:com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2:UNKNOWN
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at culm.a(PG:54)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at kho.a(PG:19)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at culn.a(PG:14)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at elsk.a(PG:13)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at esfd.a(PG:3)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at eseb.run(PG:19)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at esff.run(PG:5)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at dubu.run(PG:7)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at dubb.run(PG:6)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:09.263  3716  3868 E BugleRcs: 	at ducv.run(PG:61)
+12-27 01:27:09.666  1608  5826 E gle.android.gms: hiddenapi: Accessing hidden method Landroid/telephony/TelephonyManager;->isImsRegistered()Z (runtime_flags=0, domain=platform, api=max-target-p) from Lcisw; (domain=app) using reflection: denied
+12-27 01:27:09.750  1608  5826 E humv    : *~*~*~ Previous channel {0} was garbage collected without being shut down! ~*~*~*
+12-27 01:27:09.750  1608  5826 E humv    :     Make sure to call shutdown()/shutdownNow()
+12-27 01:27:09.750  1608  5826 E humv    : java.lang.RuntimeException: ManagedChannel allocation site
+12-27 01:27:09.750  1608  5826 E humv    : 	at humu.<init>(:com.google.android.gms@252635038@25.26.35 (260800-783060121):21)
+12-27 01:27:09.750  1608  5826 E humv    : 	at humv.<init>(:com.google.android.gms@252635038@25.26.35 (260800-783060121):10)
+12-27 01:27:09.750  1608  5826 E humv    : 	at humt.a(:com.google.android.gms@252635038@25.26.35 (260800-783060121):250)
+12-27 01:27:09.750  1608  5826 E humv    : 	at htxu.a(:com.google.android.gms@252635038@25.26.35 (260800-783060121):5)
+12-27 01:27:09.750  1608  5826 E humv    : 	at cjvj.h(:com.google.android.gms@252635038@25.26.35 (260800-783060121):81)
+12-27 01:27:09.750  1608  5826 E humv    : 	at gjoq.a(:com.google.android.gms@252635038@25.26.35 (260800-783060121):182)
+12-27 01:27:09.750  1608  5826 E humv    : 	at fxzx.a(:com.google.android.gms@252635038@25.26.35 (260800-783060121):13)
+12-27 01:27:09.750  1608  5826 E humv    : 	at ggfj.a(:com.google.android.gms@252635038@25.26.35 (260800-783060121):3)
+12-27 01:27:09.750  1608  5826 E humv    : 	at ggek.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):19)
+12-27 01:27:09.750  1608  5826 E humv    : 	at ggfl.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):5)
+12-27 01:27:09.750  1608  5826 E humv    : 	at azpj.c(:com.google.android.gms@252635038@25.26.35 (260800-783060121):50)
+12-27 01:27:09.750  1608  5826 E humv    : 	at azpj.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):70)
+12-27 01:27:09.750  1608  5826 E humv    : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:09.750  1608  5826 E humv    : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:09.750  1608  5826 E humv    : 	at azva.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):8)
+12-27 01:27:09.750  1608  5826 E humv    : 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:10.506  1608  5826 E constellation: [rpc_manager] Sync: failed with status: hubg{code=RESOURCE_EXHAUSTED, description=Resource has been exhausted (e.g. check quota)., cause=null}
+12-27 01:27:10.506  1608  5826 E constellation: Exception: 
+12-27 01:27:10.506  1608  5826 E constellation: hubh: RESOURCE_EXHAUSTED: Resource has been exhausted (e.g. check quota).
+12-27 01:27:10.506  1608  5826 E constellation: 	at aziz.s(:com.google.android.gms@252635038@25.26.35 (260800-783060121):31)
+12-27 01:27:10.506  1608  5826 E constellation: 	at aziz.f(:com.google.android.gms@252635038@25.26.35 (260800-783060121):90)
+12-27 01:27:10.506  1608  5826 E constellation: 	at babv.b(:com.google.android.gms@252635038@25.26.35 (260800-783060121):44)
+12-27 01:27:10.506  1608  5826 E constellation: 	at babr.E(:com.google.android.gms@252635038@25.26.35 (260800-783060121):20)
+12-27 01:27:10.506  1608  5826 E constellation: 	at babr.i(:com.google.android.gms@252635038@25.26.35 (260800-783060121):95)
+12-27 01:27:10.506  1608  5826 E constellation: 	at baak.m(:com.google.android.gms@252635038@25.26.35 (260800-783060121):22)
+12-27 01:27:10.506  1608  5826 E constellation: 	at com.google.android.gms.constellation.EventManager.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):2420)
+12-27 01:27:10.506  1608  5826 E constellation: 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):2)
+12-27 01:27:10.506  1608  5826 E constellation: 	at aumo.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):8)
+12-27 01:27:10.506  1608  5826 E constellation: 	at vzd.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):64)
+12-27 01:27:10.506  1608  5826 E constellation: 	at vzc.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):132)
+12-27 01:27:10.506  1608  5826 E constellation: 	at fyac.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):21)
+12-27 01:27:10.506  1608  5826 E constellation: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:10.506  1608  5826 E constellation: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:10.506  1608  5826 E constellation: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:15.198  1112  1231 E FrameTracker: force finish cuj, time out: J<SPLASHSCREEN_EXIT_ANIM>
+12-27 01:27:18.018  1112  1214 E FrameTracker: force finish cuj, time out: J<DEFAULT_TASK_TO_TASK_ANIMATION>
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: com.android.dialer.voicemail.service.impl.vvmclients.rest.RestVvmCarrierService.getMsisdn:420 Retrieved phone number in an unexpected format: +15551234567 [CONTEXT disable_client_error_logging=true ]
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: zxo: MEDIUM
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at a.cN(PG:15)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at pxq.apply(PG:489)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at zcp.apply(PG:13)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at aaka.d(PG:3)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at aakb.run(PG:38)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at umz.run(PG:7)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at aadu.run(PG:44)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at tdt.run(PG:78)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at cp.run(PG:143)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:46.398  2334  2532 E DialerRestVvmCarrierService: 	at uoe.run(PG:61)
+12-27 01:27:46.553  1608  5897 E gle.android.gms: hiddenapi: Accessing hidden method Landroid/telephony/TelephonyManager;->isImsRegistered()Z (runtime_flags=0, domain=platform, api=max-target-p) from Lcisw; (domain=app) using reflection: denied
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: com.android.dialer.voicemail.service.impl.scheduler.VvmExecutorImpl.executeWorkOnCarrierService:406 Exception during vvm work for ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} [CONTEXT enable_persistent_logger=true disable_client_error_logging=true ]
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: pul: VVM failure reason: 2
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at qca.onAuthenticationFailure(PG:93)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at android.telephony.TelephonyManager$18.lambda$onAuthenticationFailure$1(TelephonyManager.java:18343)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at android.telephony.TelephonyManager$18$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at umz.run(PG:7)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at aadu.run(PG:44)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at tdt.run(PG:78)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at cp.run(PG:143)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:46.773  2334  2532 E DialerVvmExecutorImpl: 	at uoe.run(PG:61)
+12-27 01:27:47.022  1608  5897 E constellation: [rpc_manager] Sync: failed with status: hubg{code=RESOURCE_EXHAUSTED, description=Resource has been exhausted (e.g. check quota)., cause=null}
+12-27 01:27:47.022  1608  5897 E constellation: Exception: 
+12-27 01:27:47.022  1608  5897 E constellation: hubh: RESOURCE_EXHAUSTED: Resource has been exhausted (e.g. check quota).
+12-27 01:27:47.022  1608  5897 E constellation: 	at aziz.s(:com.google.android.gms@252635038@25.26.35 (260800-783060121):31)
+12-27 01:27:47.022  1608  5897 E constellation: 	at aziz.f(:com.google.android.gms@252635038@25.26.35 (260800-783060121):90)
+12-27 01:27:47.022  1608  5897 E constellation: 	at babv.b(:com.google.android.gms@252635038@25.26.35 (260800-783060121):44)
+12-27 01:27:47.022  1608  5897 E constellation: 	at babr.E(:com.google.android.gms@252635038@25.26.35 (260800-783060121):20)
+12-27 01:27:47.022  1608  5897 E constellation: 	at babr.i(:com.google.android.gms@252635038@25.26.35 (260800-783060121):95)
+12-27 01:27:47.022  1608  5897 E constellation: 	at baak.m(:com.google.android.gms@252635038@25.26.35 (260800-783060121):22)
+12-27 01:27:47.022  1608  5897 E constellation: 	at com.google.android.gms.constellation.EventManager.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):2420)
+12-27 01:27:47.022  1608  5897 E constellation: 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):2)
+12-27 01:27:47.022  1608  5897 E constellation: 	at aumo.onHandleIntent(:com.google.android.gms@252635038@25.26.35 (260800-783060121):8)
+12-27 01:27:47.022  1608  5897 E constellation: 	at vzd.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):64)
+12-27 01:27:47.022  1608  5897 E constellation: 	at vzc.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):132)
+12-27 01:27:47.022  1608  5897 E constellation: 	at fyac.run(:com.google.android.gms@252635038@25.26.35 (260800-783060121):21)
+12-27 01:27:47.022  1608  5897 E constellation: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+12-27 01:27:47.022  1608  5897 E constellation: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+12-27 01:27:47.022  1608  5897 E constellation: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: com.android.dialer.voicemail.service.impl.vvmclients.rest.RestVvmCarrierService.getMsisdn:420 Retrieved phone number in an unexpected format: +15551234567 [CONTEXT disable_client_error_logging=true ]
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: zxo: MEDIUM
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at a.cN(PG:15)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at pxq.apply(PG:489)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at zcp.apply(PG:13)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at aaka.d(PG:3)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at aakb.run(PG:38)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at umz.run(PG:7)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at aadu.run(PG:44)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at tdt.run(PG:78)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at cp.run(PG:143)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:47.365  2334  2494 E DialerRestVvmCarrierService: 	at uoe.run(PG:61)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: com.android.dialer.voicemail.service.impl.vvmclients.rest.RestVvmCarrierService.getMsisdn:420 Retrieved phone number in an unexpected format: +15551234567 [CONTEXT disable_client_error_logging=true ]
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: zxo: MEDIUM
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at a.cN(PG:15)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at pxq.apply(PG:489)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at zcp.apply(PG:13)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at aaka.d(PG:3)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at aakb.run(PG:38)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at umz.run(PG:7)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at aadu.run(PG:44)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at tdt.run(PG:78)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at cp.run(PG:143)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at java.lang.Thread.run(Thread.java:1119)
+12-27 01:27:47.414  2334  2494 E DialerRestVvmCarrierService: 	at uoe.run(PG:61)
+12-27 01:27:57.618   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:57.724   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:57.823   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:57.933   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.032   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.150   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.253   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.355   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.463   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.567   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.671   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.775   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.879   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:58.986   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.087   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.191   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.299   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.403   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.508   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.615   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.721   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.823   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:27:59.927   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.036   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.142   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.243   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.347   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.451   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.555   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.659   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.767   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.871   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:00.975   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.084   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.191   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.298   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.402   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.504   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.608   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.717   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.821   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:01.925   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.027   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.135   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.243   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.348   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.451   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.556   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.661   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.764   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.868   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:02.971   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.075   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.179   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.283   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.387   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.491   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.595   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.702   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.803   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:03.907   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.017   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.127   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.229   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.332   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.436   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.539   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.647   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.751   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.855   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:04.959   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.067   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.175   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.283   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.387   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.491   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.595   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.699   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.807   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:05.908   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.012   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.115   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.219   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.323   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.427   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.531   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.639   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.739   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.843   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:06.953   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.057   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.164   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.274   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.376   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.479   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.587   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.691   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.796   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:07.900   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.003   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.108   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.213   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.318   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.320  1112  1231 E FrameTracker: force finish cuj, time out: J<SPLASHSCREEN_EXIT_ANIM>
+12-27 01:28:08.428   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.531   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.642   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.748   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.859   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:08.963   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.073   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.178   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.279   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.383   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.487   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.591   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.695   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.799   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:09.903   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.007   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.111   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.216   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.320   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.426   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.531   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.631   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.737   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.843   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:10.951   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.063   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.170   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.271   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.378   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.483   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.588   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.698   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.804   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:11.911   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.017   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.153   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.255   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.359   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.463   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.567   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.671   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.775   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.879   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:12.983   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.087   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.194   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.305   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.410   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.521   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.630   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.731   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.836   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:13.981   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:14.087   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:14.191   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:14.295   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-27 01:28:14.399   478  5883 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1

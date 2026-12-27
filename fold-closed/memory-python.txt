@@ -1,0 +1,55 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 199570 Realtime: 199570
+
+** MEMINFO in pid 5093 [app.radiolab.edu:python] **
+                   Pss  Private  Private     Swap      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    56778    56736        0        0    60644    65012    56112     4673
+  Dalvik Heap      538      428        0        0     8300     2452     1839      613
+ Dalvik Other     1100     1088        0        0     2108                           
+        Stack      468      468        0        0      472                           
+       Ashmem        8        0        0        0      576                           
+    Other dev        8        0        8        0      212                           
+     .so mmap    45759    23160    22340        0    68884                           
+    .jar mmap      409        0        0        0    26796                           
+    .apk mmap    48524      824    47608        0    49084                           
+    .dex mmap     4869        0      284        0    10524                           
+    .oat mmap      115        0        0        0     8212                           
+    .art mmap      993      560        0        0    32044                           
+   Other mmap      434       16      412        0     1396                           
+      Unknown    78308    78304        0        0    79312                           
+        TOTAL   238311   161584    70652        0   348564    67464    57951     5286
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:      988                          40344
+         Native Heap:    56736                          60644
+                Code:    94232                         163516
+               Stack:      468                            472
+            Graphics:        0                              0
+       Private Other:    79812
+              System:     6075
+             Unknown:                                   83588
+ 
+           TOTAL PSS:   238311            TOTAL RSS:   348564      TOTAL SWAP (KB):        0
+ 
+ Objects
+               Views:        0         ViewRootImpl:        0
+         AppContexts:        4           Activities:        0
+              Assets:       24        AssetManagers:        0
+       Local Binders:        3        Proxy Binders:       25
+       Parcel memory:        3         Parcel count:       14
+    Death Recipients:        0             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):      274                             24
+ Other (nonmalloced):       37                             30
+ 
+ SQL
+         MEMORY_USED:        0
+  PAGECACHE_OVERFLOW:        0          MALLOC_SIZE:        0
+ 

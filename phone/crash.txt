@@ -1,0 +1,74 @@
+--------- beginning of crash
+12-27 01:23:34.226  5024  5040 F libc    : Fatal signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0 in tid 5040 (python-host), pid 5024 (olab.edu:python)
+12-27 01:23:34.549  5051  5051 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-27 01:23:34.549  5051  5051 F DEBUG   : Build fingerprint: 'google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys'
+12-27 01:23:34.549  5051  5051 F DEBUG   : Revision: '0'
+12-27 01:23:34.549  5051  5051 F DEBUG   : ABI: 'x86_64'
+12-27 01:23:34.549  5051  5051 F DEBUG   : Timestamp: 2026-12-27 01:23:34.341928717+0000
+12-27 01:23:34.550  5051  5051 F DEBUG   : Process uptime: 2s
+12-27 01:23:34.550  5051  5051 F DEBUG   : Cmdline: app.radiolab.edu:python
+12-27 01:23:34.550  5051  5051 F DEBUG   : pid: 5024, tid: 5040, name: python-host  >>> app.radiolab.edu:python <<<
+12-27 01:23:34.550  5051  5051 F DEBUG   : uid: 10216
+12-27 01:23:34.550  5051  5051 F DEBUG   : signal 11 (SIGSEGV), code 1 (SEGV_MAPERR), fault addr 0x0000000000000000
+12-27 01:23:34.550  5051  5051 F DEBUG   : Cause: null pointer dereference
+12-27 01:23:34.550  5051  5051 F DEBUG   :     rax 0000000000000000  rbx 0000000000000000  rcx 0000000000000000  rdx 0000737b8968f959
+12-27 01:23:34.550  5051  5051 F DEBUG   :     r8  0000737b00ea5830  r9  0000737c413b9890  r10 0000737b8968f959  r11 0000737b8969c500
+12-27 01:23:34.550  5051  5051 F DEBUG   :     r12 0000737a7a4aad70  r13 0000737a7a4aad01  r14 0000737c314beaf0  r15 0000737a7a4aad50
+12-27 01:23:34.550  5051  5051 F DEBUG   :     rdi 0000000000000000  rsi 0000737b015852a8
+12-27 01:23:34.550  5051  5051 F DEBUG   :     rbp 00000000ffffffff  rsp 0000737a7a4aabc8  rip 0000737e37b66811
+12-27 01:23:34.550  5051  5051 F DEBUG   : 47 total frames
+12-27 01:23:34.550  5051  5051 F DEBUG   : backtrace:
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE: Function names and BuildId information is missing for some frames due
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE: to unreadable libraries. For unwinds of apps, only shared libraries
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE: found under the lib/ directory are readable.
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE: On this device, run setenforce 0 to make the libraries readable.
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE: Unreadable libraries:
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE:   /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :   NOTE:   /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #00 pc 0000000000092811  /apex/com.android.runtime/lib64/bionic/libc.so (strlen+17) (BuildId: fcb82240218d1473de1e3d2137c0be35)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #01 pc 0000000000014540  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #02 pc 0000000000023051  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #03 pc 0000000000022109  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #04 pc 0000000000021c93  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #05 pc 0000000000015af0  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #06 pc 000000000000f10c  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/_ctypes.cpython-310.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #07 pc 000000000018cc6b  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyObject_MakeTpCall+347) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #08 pc 000000000025415b  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #09 pc 000000000024e9ca  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+5306) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #10 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #11 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #12 pc 0000000000250aaf  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+13727) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #13 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #14 pc 000000000024d37b  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (PyEval_EvalCode+123) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #15 pc 000000000024a370  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #16 pc 00000000001cd876  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #17 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #18 pc 000000000024e9ca  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+5306) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #19 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #20 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #21 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #22 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #23 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #24 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #25 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #26 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #27 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #28 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #29 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #30 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #31 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #32 pc 000000000018f210  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #33 pc 00000000002511ef  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+15583) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #34 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #35 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #36 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #37 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #38 pc 0000000000092487  /data/data/app.radiolab.edu/files/chaquopy/bootstrap-native/x86_64/java/chaquopy.so
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #39 pc 0000000000254130  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #40 pc 000000000024f9fe  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (_PyEval_EvalFrameDefault+9454) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #41 pc 000000000024d416  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #42 pc 000000000018f210  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #43 pc 00000000002e8a92  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #44 pc 00000000002a0a25  /data/app/~~aRpbTNHQB2gF3uGVE7LcYw==/app.radiolab.edu-DhaS4Z5eJ4ByJ8wK5CzGpQ==/base.apk (offset 0xe80000) (BuildId: 36ed46ac548336125b5e82bf4c82146ebd5f6005)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #45 pc 000000000007ac5f  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+63) (BuildId: fcb82240218d1473de1e3d2137c0be35)
+12-27 01:23:34.550  5051  5051 F DEBUG   :       #46 pc 000000000006d94d  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+61) (BuildId: fcb82240218d1473de1e3d2137c0be35)
