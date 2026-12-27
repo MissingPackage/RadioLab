@@ -42,7 +42,7 @@ Measured on 2026-12-27 on the emulator of GitHub Actions (Android 16, x86_64, no
 | | Before, debuggable build | 2.5.0 |
 |---|---|---|
 | APK for phones (arm64-v8a) | 99.8 MB | 95.2 MB |
-| Cold start, median of 18 at three screen sizes | 4.1 s | 2.8 s |
+| Cold start, median of 18 at three screen sizes | 4.0 s | 2.8 s |
 | Memory of the app after the start (PSS) | 81 MB | 60 MB |
 | Memory of the app after the twenty notebooks | not measured | 80 to 84 MB |
 | Memory of the Python process, with NumPy, SciPy and the results of the twenty notebooks | not measured | 231 to 237 MB |
