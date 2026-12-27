@@ -1,5 +1,6 @@
 package app.radiolab.core.code
 
+import app.radiolab.core.Export
 import app.radiolab.core.Tr
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -13,6 +14,7 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.BasicFileAttributes
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
@@ -227,18 +229,49 @@ class Workspace(private val root: File, private val now: () -> Long = System::cu
     // Archives
 
     /** Writes the project as a ZIP archive with a single top folder. Closes [output]. */
-    fun exportZip(project: String, output: OutputStream) {
+    fun exportZip(project: String, output: OutputStream) = pack(project, output) { }
+
+    /**
+     * The archive of [exportZip] with what is needed to repeat the work elsewhere, in the folder
+     * `reproduce`: the versions in [environment] and the SHA-256 of each file, as `sha256sum -c` reads them.
+     */
+    fun exportBundle(project: String, output: OutputStream, environment: Map<String, Any?>) = pack(project, output, leaveOut = REPRODUCE) { zip ->
+        val sums = StringBuilder()
+        for (f in files(project)) if (!f.directory && !f.path.startsWith("$REPRODUCE/")) sums.append(digest(File(existing(project), f.path))).append("  ").append(f.path).append('\n')
+        for ((name, text) in listOf("environment.json" to Export.json(environment) + "\n", "SHA256SUMS" to sums.toString())) {
+            zip.putNextEntry(ZipEntry("$project/$REPRODUCE/$name"))
+            zip.write(text.toByteArray())
+            zip.closeEntry()
+        }
+    }
+
+    private fun digest(file: File): String {
+        val sha = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val block = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(block)
+                if (n < 0) break
+                sha.update(block, 0, n)
+            }
+        }
+        return sha.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun pack(project: String, output: OutputStream, leaveOut: String? = null, more: (ZipOutputStream) -> Unit) {
         val base = existing(project)
         ZipOutputStream(output.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("$project/"))
             zip.closeEntry()
             for (f in files(project)) {
+                if (leaveOut != null && f.path.substringBefore('/') == leaveOut) continue
                 val e = ZipEntry("$project/${f.path}" + if (f.directory) "/" else "")
                 e.time = f.modifiedMillis
                 zip.putNextEntry(e)
                 if (!f.directory) File(base, f.path).inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }
+            more(zip)
         }
     }
 
@@ -364,6 +397,7 @@ class Workspace(private val root: File, private val now: () -> Long = System::cu
 
     companion object {
         const val RESULTS = "results"
+        const val REPRODUCE = "reproduce"
         const val MAX_VERSIONS = 40
         private const val FORBIDDEN = "/\\:*?\"<>|"
         private const val MAX_TEXT = 2 shl 20

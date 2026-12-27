@@ -33,11 +33,14 @@ start it by hand on the Flipper, and the experiment goes on from there.
 The state comes from a file written by the script, not from the Flipper itself: a script that stops
 with an error says nothing, and is taken as failed after `silence` seconds without news. Its display
 is then kept in `display`.
+
+An experiment in Python alone, or one that puts several measurements together, is kept by `record`:
+a folder with the programs, the parameters, the seed, the versions, and data that say whether they
+were measured, simulated, computed, declared by a device or entered by hand.
 """
 
 import json
 import os
-import platform
 import re
 import time
 from datetime import datetime, timezone
@@ -46,9 +49,11 @@ import numpy as np
 
 from radiolab_host import bridge
 
+from ._record import Record, Saved, environment, load, record, saved
 from .archive import Data, _columns
 
-__all__ = ["CREATED", "UPLOADING", "READY", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "MANUAL_ACTION_REQUIRED", "ExperimentError", "Results", "Script", "runs", "recover"]
+__all__ = ["CREATED", "UPLOADING", "READY", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "MANUAL_ACTION_REQUIRED", "ExperimentError", "Results", "Script", "runs", "recover",
+           "Record", "Saved", "record", "load", "saved", "environment"]
 
 CREATED = "CREATED"
 UPLOADING = "UPLOADING"
@@ -422,12 +427,6 @@ class Script:
 
 def _iso(seconds):
     return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="milliseconds")
-
-
-def environment():
-    """Versions of what computes on the phone."""
-    from . import __version__
-    return {"radiolab": __version__, "python": platform.python_version(), "numpy": np.__version__}
 
 
 def library(name):

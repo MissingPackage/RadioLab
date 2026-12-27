@@ -137,6 +137,8 @@ class PythonSession(
     private val graceMillis: Long = 2500,
     /** A computation started by a control goes on for this long after a newer value has arrived. */
     private val patienceMillis: Long = 300,
+    /** App and phone, for the experiments that programs save. */
+    private val about: Map<String, String> = emptyMap(),
     private val onStatus: (PythonStatus) -> Unit = {},
     private val onEvent: (PythonEvent) -> Unit,
 ) {
@@ -270,7 +272,7 @@ class PythonSession(
     fun requestPackages() = control.execute { (link ?: open())?.let { send(it, mapOf("type" to "packages")) } }
 
     fun configure(language: String) = control.execute {
-        settings = mapOf("language" to language)
+        settings = mapOf("language" to language, "phone" to about)
         link?.let { send(it, mapOf("type" to "configure", "settings" to settings)) }
     }
 

@@ -90,6 +90,19 @@ class WorkspaceTest {
         assertEquals("loose", w.importZip(zip("a.py" to "1", "b.py" to "2"), "loose.zip"))
     }
 
+    @Test fun aBundleSaysHowToRepeatTheWork() {
+        w.create("Lab", mapOf("main.py" to "abc", "results/a.csv" to "x"))
+        fun bundle(name: String) = ByteArrayOutputStream().also { w.exportBundle(name, it, mapOf("app" to "9.9", "packages" to mapOf("numpy" to "1.23.3"))) }.toByteArray()
+        val name = w.importZip(ByteArrayInputStream(bundle("Lab")), "b.zip")
+        val sums = w.readText(name, "reproduce/SHA256SUMS")
+        assertTrue(sums, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  main.py\n" in sums && "  results/a.csv\n" in sums)
+        assertTrue("\"numpy\": \"1.23.3\"" in w.readText(name, "reproduce/environment.json"))
+        // Exported again, it does not describe its own description.
+        val again = w.importZip(ByteArrayInputStream(bundle(name)), "c.zip")
+        assertEquals(w.files(name).map { it.path }, w.files(again).map { it.path })
+        assertEquals(sums, w.readText(again, "reproduce/SHA256SUMS"))
+    }
+
     @Test fun hostileArchivesLeaveNothing() {
         for (n in listOf("../evil.py", "a/../../evil.py", "/evil.py", "..\\evil.py", "C:/evil.py"))
             refused(WorkspaceProblem.BAD_ARCHIVE) { w.importZip(zip("ok.py" to "1", n to "x"), "z.zip") }

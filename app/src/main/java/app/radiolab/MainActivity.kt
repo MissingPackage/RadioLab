@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -85,7 +86,7 @@ class RadioLabApplication : Application() {
     private val preferences by lazy { AndroidPreferences(this) }
     private val code by lazy {
         CodeServices(
-            Workspace(File(filesDir, "code")), PythonLab(ServiceConnector(this), devices, scope), files, SoraEditor,
+            Workspace(File(filesDir, "code")), PythonLab(ServiceConnector(this), devices, scope, about()), files, SoraEditor,
             decodeImage = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
             encodeImage = { image ->
                 withContext(Dispatchers.Default) {
@@ -96,6 +97,11 @@ class RadioLabApplication : Application() {
             },
         )
     }
+    private fun about() = mapOf(
+        "app" to packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+        "android" to Build.VERSION.RELEASE,
+        "phone" to "${Build.MANUFACTURER} ${Build.MODEL}",
+    )
     private val dao by lazy { LabDatabase.open(this).dao() }
     val scanner by lazy { AndroidScanner(radio) }
     private val registry by lazy { RoomRegistry(dao, scope) }

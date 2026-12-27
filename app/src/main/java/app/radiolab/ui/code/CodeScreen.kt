@@ -64,7 +64,11 @@ import app.radiolab.ui.notebook.NotebookPane
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LabIcons
 import app.radiolab.ui.theme.LocalMono
+import java.time.Instant
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Programming section. On a phone one view at a time, chosen from the tabs; on a wide screen the
@@ -257,6 +261,7 @@ private fun BarMenu(state: CodeState, editing: Boolean) {
                 entry(tr("Versioni precedenti", "Earlier versions")) { state.dialog = CodeDialog.History(doc) }
             }
             entry(tr("Esporta il progetto (ZIP)", "Export the project (ZIP)")) { exportProject(state, services, state.project!!) }
+            entry(tr("Esporta per riprodurre (ZIP con versioni)", "Export to reproduce (ZIP with versions)")) { exportBundle(state, services, state.project!!) }
             entry(tr("Riavvia Python", "Restart Python")) { services.python.restart() }
             entry(tr("Impostazioni dell'editor", "Editor settings")) { state.dialog = CodeDialog.Settings }
         }
@@ -266,6 +271,23 @@ private fun BarMenu(state: CodeState, editing: Boolean) {
 internal fun exportProject(state: CodeState, services: CodeServices, project: String) {
     state.saveAll(services)
     services.transfer.save("$project.zip", "application/zip") { services.workspace.exportZip(project, it) }
+}
+
+/** The project with its results, the versions of what computed them and the digest of every file. */
+private fun exportBundle(state: CodeState, services: CodeServices, project: String) {
+    state.saveAll(services)
+    val python = services.python
+    python.scope.launch {
+        if (python.packages.value == null) python.loadPackages()
+        // The interpreter may be busy, or not start at all on this phone: the rest is still worth keeping.
+        val packages = withTimeoutOrNull(20_000) { python.packages.first { it != null } }
+        val environment = python.about + mapOf(
+            "exported" to Instant.now().toString(),
+            "python" to python.status.value.info?.version,
+            "packages" to packages?.associate { it.name to it.version },
+        )
+        services.transfer.save("$project-reproducible.zip", "application/zip") { services.workspace.exportBundle(project, it, environment) }
+    }
 }
 
 // Editor

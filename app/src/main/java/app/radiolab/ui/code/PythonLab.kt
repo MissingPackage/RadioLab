@@ -46,7 +46,13 @@ interface CellListener {
  * What the interpreter is doing, for the screens. It lives as long as the app, so a program goes
  * on when the user looks at another section or unfolds the phone.
  */
-class PythonLab(connector: PythonConnector, library: AppLibrary, internal val scope: CoroutineScope) {
+class PythonLab(
+    connector: PythonConnector,
+    library: AppLibrary,
+    internal val scope: CoroutineScope,
+    /** App and phone, for the experiments that are saved. */
+    internal val about: Map<String, String> = emptyMap(),
+) {
     private val text = ConsoleText()
     private val publishing = AtomicBoolean(false)
     private var outputs0 = emptyList<RunOutput>()
@@ -79,7 +85,7 @@ class PythonLab(connector: PythonConnector, library: AppLibrary, internal val sc
     private val counts = ConcurrentHashMap<String, Int>()
     @Volatile private var latest = PythonStatus()
 
-    private val session = PythonSession(connector, library, onStatus = ::publish, onEvent = ::handle)
+    private val session = PythonSession(connector, library, about = about, onStatus = ::publish, onEvent = ::handle)
 
     private fun publish(s: PythonStatus) {
         latest = s
