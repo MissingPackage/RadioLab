@@ -206,7 +206,7 @@ You need JDK 17 or later, the Android SDK and Python 3.10, which compiles the sc
 ./gradlew :core:test                 # parsers and maths, no Android SDK needed
 ./gradlew :app:testReleaseUnitTest   # checks on the lessons
 ./gradlew :app:assembleRelease       # app/build/outputs/apk/release/app-release.apk
-./gradlew :app:connectedReleaseAndroidTest # tests on a device or emulator
+./gradlew :app:connectedReleaseAndroidTest -PuiTests   # tests on a device or emulator
 
 pip install -r python/requirements.txt pytest
 python -m pytest python/tests        # Python library and interpreter host

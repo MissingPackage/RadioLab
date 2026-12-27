@@ -40,7 +40,7 @@ android {
         }
     }
 
-    // The tests run on the same build that is published: a debuggable one starts and draws more slowly.
+    // The tests run on the kind of build that is published: a debuggable one starts and draws more slowly.
     testBuildType = "release"
 
     // Simulated devices, shared with the tests of the core.
@@ -97,4 +97,6 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    // An empty activity for the tests of single screens. It has to be inside the app, so only builds made for the tests carry it.
+    if (hasProperty("uiTests")) releaseImplementation(libs.compose.ui.test.manifest)
 }

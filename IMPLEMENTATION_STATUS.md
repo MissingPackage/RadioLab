@@ -35,6 +35,20 @@ State at version 2.5.0. "Emulator" means that an automatic test exercises the re
 | Live display and keys of the Flipper | done | simulated Flipper; **not yet with a real one**, vertical orientation included |
 | Files of the Flipper: list, copy, folders, rename, delete | done | simulated Flipper; **not yet with a real one** |
 
+## Size, start and memory
+
+Measured on 2026-12-27 on the emulator of GitHub Actions (Android 16, x86_64, no graphics card), which is slower than a phone: the comparisons are worth more than the values. **Not yet measured on a phone.**
+
+| | Before, debuggable build | 2.5.0 |
+|---|---|---|
+| APK for phones (arm64-v8a) | 99.8 MB | 95.2 MB |
+| Cold start, median of 18 at three screen sizes | 4.1 s | 2.8 s |
+| Memory of the app after the start (PSS) | 81 MB | 60 MB |
+| Memory of the app after the twenty notebooks | not measured | 80 to 84 MB |
+| Memory of the Python process, with NumPy, SciPy and the results of the twenty notebooks | not measured | 231 to 237 MB |
+
+Python starts only when a program is run, in a process of its own, so those who do not use it do not pay for its memory.
+
 ## Known limits
 
 - Python on a real ARM phone is not covered by the automatic tests, which use an x86_64 emulator.
