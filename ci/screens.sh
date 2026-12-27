@@ -25,4 +25,6 @@ echo "Milliseconds of each cold start:"; cat "shots/$name/start.txt"
 grep -H "TOTAL PSS" "shots/$name"/memory-*.txt || true
 adb logcat -d -b main "*:E" | tail -400 > "shots/$name/errors.txt"
 adb logcat -d -b crash > "shots/$name/crash.txt"
+# The runner only reports that its shell ended with an error: these lines put the names of the failed tests at the top of the page.
+awk -v at="$name" '/^[0-9]+\) /{test=$2; getline why; gsub("%", "%25", why); print "::error title=Failed on " at "::" test ": " why}' "shots/$name/result.txt"
 grep -q '^OK' "shots/$name/result.txt"
