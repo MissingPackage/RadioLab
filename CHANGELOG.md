@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.5.0
+
+### Added
+- **Twenty learning notebooks**, in English and Italian, reached from **Code** and from **Course**. Each starts from something observed with the phone or the Flipper and gets to the theory: explanation, maths, code to change, sliders, what to expect, limits. The app makes a copy of your own, which you can edit; delete it and the original comes back. All of them run without other devices, on data labelled as simulated. Sixteen also say what to do with a real one; where that takes code, a cell is ready and stays off until you turn it on.
+- **Plots**: several panels in one figure, panels in tabs, logarithmic horizontal axis, polar plots, stems, bands, waterfalls that scroll while data arrive, cumulative and density functions with the data over them, `plot.domains` for time, frequency and both. In the app: the values of the nearest point under the finger, axes switched between linear and logarithmic, export as PNG besides CSV and SVG.
+- **Experiments that can be repeated**: `experiment.record` keeps in one folder the programs, the parameters, the seed, the versions of everything, the devices, the data and the figures. Each value says where it comes from: measured, simulated, computed, declared or entered. Nothing recorded is overwritten, and `altered()` finds the files changed later.
+- Projects are also exported as a ZIP with the versions of the libraries and the checksum of every file.
+
+### Changed
+- Long names under the bars of a plot are cut instead of covering one another.
+
+### Fixed
+- Empty space under some results of a notebook, and rows of a table out of line when a cell wrapped.
+- The summary of a path loss model failed when power hardly fell with distance.
+
+The notebooks were run on a computer and on emulators in both languages, their optional parts with a simulated radio and a simulated Flipper, and their two scripts with the mJS interpreter compiled for a computer.
+
 ## 2.4.0
 
 ### Added

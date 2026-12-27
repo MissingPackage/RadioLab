@@ -6,6 +6,7 @@ import android.view.View
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
@@ -14,13 +15,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.radiolab.core.code.Example
+import app.radiolab.core.code.LearningNotebook
 import app.radiolab.core.devices.AccessKind
 import app.radiolab.core.devices.AccessRequest
+import app.radiolab.core.notebook.CellKind
 import app.radiolab.core.notebook.CellOutput
 import app.radiolab.core.notebook.NotebookFile
 import app.radiolab.core.python.PlotSeries
@@ -60,7 +64,7 @@ class CodeLabTest {
     private val state: CodeState get() = ui.code
 
     @Before fun openSection() {
-        compose.runOnUiThread { state.closeProject(services, app.services.preferences); ui.place = Place.CODE }
+        compose.runOnUiThread { state.closeProject(services, app.services.preferences); state.learning = false; ui.place = Place.CODE }
         compose.waitForIdle()
     }
 
@@ -320,6 +324,47 @@ class CodeLabTest {
         assertEquals(RunOutcome.DONE, waitForEnd(before).outcome)
         assertTrue("Hello Ada" in console())
         assertNull(lab.prompt.value)
+    }
+
+    @Test fun aLearningNotebookIsOpenedFromTheCourseAndFoundAgain() {
+        val notebook = LearningNotebook.MODULATIONS
+        compose.runOnUiThread { ui.go(Place.COURSE) }
+        tap(tr("Notebook didattici", "Learning notebooks"))
+        assertEquals(Place.CODE, ui.place)
+        shot("learning-list")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(notebook.title))
+        tap(notebook.title)
+        assertEquals(notebook.project, state.project)
+        val cells = document.notebook!!.cells.size
+        compose.runOnUiThread { document.notebook!!.add(CellKind.CODE); state.back(services, app.services.preferences) }
+        compose.waitForIdle()
+        assertTrue("the list comes back", state.learning && state.project == null)
+        tap(notebook.title)
+        assertEquals("the copy with its changes is opened again", cells + 1, document.notebook!!.cells.size)
+        assertEquals(1, services.workspace.projects().size)
+        compose.runOnUiThread { state.back(services, app.services.preferences); state.back(services, app.services.preferences) }
+        assertFalse(state.learning)
+    }
+
+    /** The versions of Python and of its libraries are those of the phone: what runs on a computer may not run here. */
+    @Test fun everyLearningNotebookRuns() {
+        for (n in LearningNotebook.entries) {
+            compose.runOnUiThread { state.openLearning(services, app.services.preferences, n) }
+            val notebook = document.notebook!!
+            val code = notebook.cells.filter { it.kind == CellKind.CODE }
+            compose.runOnUiThread { notebook.runAll() }
+            compose.waitUntil(180_000) { !notebook.running && !lab.busy && code.all { it.count != null } }
+            Thread.sleep(200)
+            fun failures(o: List<CellOutput>): List<CellOutput> = o.flatMap { if (it is CellOutput.Controls) failures(it.outputs) else listOf(it) }.filter { it is CellOutput.Failure || it is CellOutput.Stream && it.error }
+            for (c in code) assertTrue("${n.name}\n${c.document.text}\n${failures(c.outputs)}", failures(c.outputs).isEmpty())
+            if (n == LearningNotebook.MULTIPATH) shot("learning")
+        }
+        // Read by ci/screens.sh, with Python and its libraries in memory.
+        val dir = File(compose.activity.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        for (process in listOf("app.radiolab.edu", "app.radiolab.edu:python")) {
+            val report = android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("dumpsys meminfo $process")).use { it.readBytes() }
+            File(dir, "memory-${process.substringAfter("edu").trim(':').ifEmpty { "app" }}.txt").writeBytes(report)
+        }
     }
 
     @Test fun everyExampleRuns() {

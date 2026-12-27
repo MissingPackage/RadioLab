@@ -17,7 +17,7 @@ The app and its course are in English and Italian: the language follows the phon
 | **Signals** | OOK, ASK, FSK, BPSK, QPSK, Manchester and PWM in complex baseband, from bits to decision: noise, matched filter, synchronisation, FFT, spectrogram, sampling and BER. |
 | **Sub-GHz** | Imports Flipper RAW `.sub` files and studies durations, histograms, clusters, jitter and autocorrelation. Documented synthetic protocols with a virtual transmitter and receiver. |
 | **Statistics** | RSSI and distance, regression, maximum likelihood, confidence intervals, hypothesis tests and ROC curve, Monte Carlo with a reproducible seed. |
-| **Code** | Python projects and notebooks with an editor, a console, interactive plots, sliders and a searchable guide, and scripts for the Flipper Zero. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
+| **Code** | Twenty learning notebooks, Python projects and notebooks with an editor, a console, interactive plots, sliders and a searchable guide, and scripts for the Flipper Zero. CPython with NumPy, SciPy, pandas, Matplotlib and SymPy is inside the app. |
 | **Archive** | Experiments saved on the phone, exportable to CSV and JSON. |
 
 Recognised BLE formats: unencrypted BTHome V1 and V2, Eddystone TLM, iBeacon and ATC1441.
@@ -62,6 +62,44 @@ def show(frequency, snr):
 ```
 
 Start from the example *Interactive notebook*. The files are ordinary `.ipynb` and open in Jupyter with their results.
+
+### Learning notebooks
+
+Twenty notebooks are ready to run and change. Each starts from something you can observe, such as a received power that never stays put, and gets to the theory from there:
+
+1. My first Python program in RadioLab
+2. Talking to the Flipper Zero
+3. Reading the battery through GATT
+4. Receiving BLE notifications in real time
+5. Inside a BTHome packet
+6. From bits to a radio signal
+7. OOK, ASK and FSK modulations
+8. BPSK, QPSK and IQ constellations
+9. Phase and interference
+10. Multipath propagation
+11. Decibels, dBm and power
+12. RSSI and distance
+13. Noise and signal-to-noise ratio
+14. Fourier, FFT and spectrograms
+15. Digital filters
+16. Statistical analysis of signals
+17. Introduction to Sub-GHz protocols
+18. Analysis of RAW recordings of the Flipper
+19. My first embedded JavaScript script
+20. Python and JavaScript in the same experiment
+
+None needs a second device. Where one adds something, a cell is ready and off until you turn it on.
+
+### Experiments you can repeat
+
+```python
+from radiolab import experiment, signals
+
+with experiment.record("noise", seed=1, snr_db=5) as run:
+    x = signals.awgn(signals.sine(100), run.parameters["snr_db"], seed=run.seed)
+    run.data("received", "simulated", time_s=x.time, value=x.samples)
+print(run.bundle())  # a ZIP with programs, data, seed, versions and checksums
+```
 
 ### Devices
 

@@ -1,6 +1,6 @@
 # Implementation status
 
-State at version 2.4.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
+State at version 2.5.0. "Emulator" means that an automatic test exercises the real app; "computer" that the code is tested outside Android; "simulated devices" that real programs were run against a radio and a Flipper that exist only in the tests.
 
 ## Code section
 
@@ -14,6 +14,11 @@ State at version 2.4.0. "Emulator" means that an automatic test exercises the re
 | Run a file, a selection, a cell, a console line; persistent variables | done | computer, emulator |
 | Stop, forced stop, time limit, crash of the interpreter, restart | done | computer, emulator |
 | Interactive plots, full screen, CSV and SVG export; Matplotlib as pictures | done | computer, emulator |
+| Panels, tabs, polar and logarithmic axes, waterfalls, inspection of points | done | computer; touch gestures not tested automatically |
+| Export of a plot as PNG | done | drawing on a computer; saving through the system picker not tested automatically |
+| Learning notebooks, their list, reopening the user's copy | done | computer in both languages with every control at its ends; emulator. Optional parts with simulated devices; **not yet with real ones** |
+| `experiment.record`: programs, parameters, seed, versions, origin of the data, checksums, ZIP | done | computer; used by a notebook on the emulator |
+| Export of a project with versions and checksums | done | computer; ZIP through the system picker not tested automatically |
 | Notebooks: cells, Markdown, formulas, tables, errors, running, restoring | done | computer, emulator |
 | Controls: slider, range, menu, checkbox, button, number, text, file, registered device | done | computer; slider on the emulator |
 | `.ipynb` files read and written, `.py` export | done | computer, written files validated with Jupyter's `nbformat` |

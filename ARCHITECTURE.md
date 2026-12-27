@@ -86,6 +86,24 @@ A cell is one more way of running code (`RunMode.CELL`): the host keeps a namesp
 
 Markdown and LaTeX are read by small parsers in `core` (`Markdown.kt`, `Tex.kt`) and drawn with Compose, so there is no web view. Only the cell being edited contains an editor view; the others are plain text.
 
+### Learning notebooks
+
+`LearningNotebook.kt` lists them; their sources are the `.py` files in `core/src/main/resources/app/radiolab/core/learning`. A cell starts with `# %%`; text cells are written once for each language (`# %% [it]`, `# %% [en]`), and inside the code the parts that change are written `«italian|English»`. The app turns a source into an `.ipynb` in the language in use when the copy is made. From then on it is an ordinary project.
+
+`LearningNotebookTest` runs every cell of every notebook in both languages, moves every control to its ends, and turns on the optional parts with simulated devices.
+
+### Recorded experiments
+
+`experiment.record` (`_record.py`) makes `results/<time>-<name>`:
+
+| Path | Content |
+|---|---|
+| `experiment.json` | parameters, seed, single values with unit and origin, devices, notes, versions, and for each file its origin and SHA-256 |
+| `source/` | the programs of the project as they were at the start |
+| `data/`, `figures/`, `inputs/` | columns as CSV, plots, files brought from outside |
+
+`experiment.json` is written again after each addition, so an interrupted experiment is still readable. An analysis made later goes to an experiment of its own that names the first, so raw data are never rewritten. The app version, the Android version and the phone model come from the app; they stay in these files and go nowhere else.
+
 ### Why Python 3.10
 
 SciPy, pandas and Matplotlib must be compiled for Android. Python 3.10 is the newest version for which all of them are published for Chaquopy, as NumPy 1.23.3, SciPy 1.8.1, pandas 1.5.0 and Matplotlib 3.6.0. Its upstream security support ended in October 2026. The app runs local programs, without network and without parsing remote input, so the scientific stack was preferred to a newer interpreter; this is to be reviewed when newer builds appear.
