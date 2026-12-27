@@ -51,7 +51,7 @@ def scale(dbm, change):
     print(f"{dbm:g} dBm = {human(stats.dbm_to_mw(dbm))}")
     print(f"{change:+g} dB = × {10 ** (change / 10):.4g} → {dbm + change:g} dBm = {human(stats.dbm_to_mw(dbm + change))}")
     x = np.linspace(-120, 30, 400)
-    logarithmic, linear = views = plot.tabs("«Scala logaritmica|Logarithmic scale»", "«Scala lineare|Linear scale»")
+    logarithmic, linear = views = plot.tabs("«Scala logaritmica|Logarithmic scale»", "«Scala lineare|Linear scale»", title="«Da dBm a milliwatt|From dBm to milliwatts»")
     with views:
         for f in views:
             f.line(x, stats.dbm_to_mw(x))

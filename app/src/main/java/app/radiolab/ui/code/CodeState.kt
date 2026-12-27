@@ -14,6 +14,7 @@ import app.radiolab.core.Json
 import app.radiolab.core.Tr
 import app.radiolab.core.code.Cells
 import app.radiolab.core.code.Example
+import app.radiolab.core.code.LearningNotebook
 import app.radiolab.core.code.Syntax
 import app.radiolab.core.code.Workspace
 import app.radiolab.core.code.WorkspaceException
@@ -228,11 +229,15 @@ class CodeState {
     var timeLimit by mutableStateOf(0)
     private var restored = false
 
-    val canGoBack: Boolean get() = enlarged != null || project != null
+    /** The list of the learning notebooks takes the place of that of the projects. */
+    var learning by mutableStateOf(false)
+
+    val canGoBack: Boolean get() = enlarged != null || project != null || learning
 
     fun back(services: CodeServices, preferences: Preferences) {
         when {
             enlarged != null -> enlarged = null
+            project == null -> learning = false
             searching -> endSearch()
             view != CodeView.EDITOR && project != null && active != null -> view = CodeView.EDITOR
             else -> closeProject(services, preferences)
@@ -258,6 +263,13 @@ class CodeState {
         val made = attempt(services) { services.workspace.create(name, example.files(name.trim())) } ?: return false
         open(services, preferences, made)
         return true
+    }
+
+    /** Opens the user's copy of a learning notebook, or makes it. */
+    fun openLearning(services: CodeServices, preferences: Preferences, notebook: LearningNotebook) {
+        val name = notebook.project
+        if (services.workspace.projects().none { it.name == name }) attempt(services) { services.workspace.create(name, notebook.files()) } ?: return
+        open(services, preferences, name)
     }
 
     fun open(services: CodeServices, preferences: Preferences, name: String) {
@@ -428,7 +440,7 @@ class CodeState {
         fontSize = preferences.get(FONT)?.toIntOrNull()?.coerceIn(FONT_SIZES) ?: fontSize
         wrap = preferences.get(WRAP) == "true"
         timeLimit = preferences.get(TIME_LIMIT)?.toIntOrNull() ?: 0
-        if (project != null) return // Another section of the app has already opened one.
+        if (project != null || learning) return // Another section of the app has already chosen what to show.
         val s = try {
             Json.parseObject(preferences.get(SESSION) ?: return)
         } catch (_: IllegalArgumentException) {

@@ -64,7 +64,7 @@ from scipy.signal import firwin
 )
 def shapes(taps, cutoff):
     kinds = {"«media mobile|moving average»": np.ones(taps) / taps, "«passa-basso|low-pass»": firwin(taps, cutoff, fs=1000)}
-    response, weights = views = plot.tabs("«Frequenza|Frequency»", "«Pesi|Weights»")
+    response, weights = views = plot.tabs("«Frequenza|Frequency»", "«Pesi|Weights»", title="«Due filtri a confronto|Two filters compared»")
     with views:
         for name, h in kinds.items():
             H = np.abs(np.fft.rfft(h, 4096))
@@ -101,11 +101,11 @@ mixed = signals.awgn(wanted + other.samples, 15, seed=1)
 @widgets.interact(width=widgets.Slider(200, 12000, value=1500, step=100, unit="Hz", label="«Banda|Bandwidth»"))
 def isolate(width):
     clean = dsp.lowpass(mixed, width / 2, taps=201)
-    level = np.abs(clean).reshape(len(bits), -1).mean(axis=1)
+    level = np.abs(clean.samples).reshape(len(bits), -1).mean(axis=1)
     read = (level > 0.5).astype(int)
-    print("«trasmessi|sent»  ", *bits)
-    print("«letti|read»      ", *read, f" {np.sum(read != bits)} «errori|errors»")
-    a, b = views = plot.tabs("«Inviluppo|Envelope»", "«Spettro|Spectrum»")
+    print(f"{'«trasmessi|sent»':<10}", *bits)
+    print(f"{'«letti|read»':<10}", *read, f" {np.sum(read != bits)} «errori|errors»")
+    a, b = views = plot.tabs("«Inviluppo|Envelope»", "«Spettro|Spectrum»", title="«Dopo il filtro|After the filter»")
     with views:
         a.line(mixed.time * 1000, np.abs(mixed.samples), label="«prima|before»")
         a.line(clean.time * 1000, np.abs(clean.samples), label="«dopo|after»")
@@ -134,7 +134,7 @@ def find(amplitude, seed):
     x[1200:1400] += amplitude * pulse
     out = np.correlate(x, pulse, "valid") / np.sqrt(np.sum(pulse ** 2))
     print(f"«massimo in posizione|peak at position» {np.argmax(np.abs(out))} («vera|true» 1200), {np.abs(out).max():.1f} σ")
-    a, b = views = plot.panels(2, 1, shared=True)
+    a, b = views = plot.panels(2, 1, shared=True, title="«Prima e dopo|Before and after»")
     with views:
         a.line(x)
         a.title = "«Ricevuto|Received»"

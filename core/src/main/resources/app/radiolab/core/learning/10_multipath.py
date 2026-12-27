@@ -100,10 +100,10 @@ def symbols(delay, echo):
     s = signals.bpsk(signals.random_bits(400, seed=1), fs, rate)
     late = np.roll(s.samples, int(delay * fs / rate))
     r = s + echo * late
-    eye, response = views = plot.tabs("«Occhio|Eye»", "«Canale|Channel»")
+    eye, response = views = plot.tabs("«Occhio|Eye»", "«Canale|Channel»", title="«Un eco in ritardo|A late echo»")
     with views:
-        for row in dsp.eye(r, samples_per_symbol=fs // rate)[:80]:
-            eye.line(np.arange(len(row)) / (fs // rate), np.real(row), color=0)
+        pieces = np.pad(np.real(dsp.eye(r))[:80], ((0, 0), (0, 1)), constant_values=np.nan)   # «NaN stacca un pezzo dal successivo|NaN separates a piece from the next»
+        eye.line(np.tile(np.arange(pieces.shape[1]) / (fs // rate), len(pieces)), pieces.ravel())
         eye.xlabel, eye.ylim = "«Simboli|Symbols»", (-2.1, 2.1)
         f = np.linspace(-3000, 3000, 1200)
         response.line(f, 20 * np.log10(np.abs(1 + echo * np.exp(-2j * np.pi * f * delay / rate))))

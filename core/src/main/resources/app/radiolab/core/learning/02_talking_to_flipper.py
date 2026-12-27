@@ -55,7 +55,7 @@ def varint(n):
         if not n:
             return bytes(out)
 
-@widgets.interact(number=widgets.Number(300, low=0, high=2 ** 32))
+@widgets.interact(number=widgets.Number(300, low=0, high=2 ** 32, label="«Numero|Number»"))
 def encode(number):
     number = int(number)
     code = varint(number)
@@ -109,8 +109,8 @@ def exchange(interval, preparation, count=2000, seed=0):
     return rng.uniform(0, interval, count) + interval * np.ceil(preparation / interval)
 
 @widgets.interact(
-    interval=widgets.Slider(7.5, 100, value=30, step=2.5, unit="ms"),
-    preparation=widgets.Slider(1, 100, value=12, unit="ms"),
+    interval=widgets.Slider(7.5, 100, value=30, step=2.5, unit="ms", label="«Intervallo di connessione|Connection interval»"),
+    preparation=widgets.Slider(1, 100, value=12, unit="ms", label="«Preparazione|Preparation»"),
 )
 def simulate(interval, preparation):
     t = exchange(interval, preparation)

@@ -28,7 +28,7 @@ def readings(n=400, mean=-62, sigma=3, memory=0.9, seed=None):
 def look(memory, seed):
     x = readings(memory=memory, seed=seed)
     print(stats.describe(x))
-    a, b = views = plot.tabs("«Nel tempo|Over time»", "«Istogramma|Histogram»")
+    a, b = views = plot.tabs("«Nel tempo|Over time»", "«Istogramma|Histogram»", title="«Le letture simulate|The simulated readings»")
     with views:
         a.line(x)
         a.hline(x.mean(), label="«media|mean»")
@@ -66,8 +66,8 @@ def look(memory, seed):
 # %%
 x = readings(seed=1)
 plot.autocorrelation(x, max_lag=60, title="«Quanto durano i ricordi|How long memories last»")
-print("«intervallo ingenuo|naive interval» ", stats.mean_interval(x))
-print("«con la memoria|with the memory»   ", stats.mean_interval(x, autocorrelated=True))
+print(f"{'«ingenuo|naive»':<16}", stats.mean_interval(x))
+print(f"{'«con la memoria|with the memory»':<16}", stats.mean_interval(x, autocorrelated=True))
 
 # %% [it]
 # ## La prova del nove
@@ -110,18 +110,18 @@ for memory in (0, 0.5, 0.9):
 @widgets.interact(
     shift=widgets.Slider(0, 6, value=0, unit="dB", label="«Differenza vera|True difference»"),
     memory=widgets.Slider(0, 0.98, value=0.9, label="«Memoria|Memory»"),
-    seed=widgets.Slider(0, 50, value=6, label="«Prova n.|Trial no.»"),
+    seed=widgets.Slider(0, 50, value=2, label="«Prova n.|Trial no.»"),
 )
 def compare(shift, memory, seed):
     a = readings(300, memory=memory, seed=2 * seed)
     b = readings(300, mean=-62 - shift, memory=memory, seed=2 * seed + 1)
-    print("«ingenuo|naive»        ", stats.welch_test(a, b))
-    print("«con la memoria|with the memory»", stats.welch_test(a, b, autocorrelated=True))
-    plot.boxes([a, b], names=["«com'era|as it was»", "«ruotato|turned»"], ylabel="RSSI (dBm)")
+    print(f"{'«ingenuo|naive»':<16}", stats.welch_test(a, b))
+    print(f"{'«con la memoria|with the memory»':<16}", stats.welch_test(a, b, autocorrelated=True))
+    plot.boxes([a, b], names=["«com'era|as it was»", "«ruotato|turned»"], ylabel="RSSI (dBm)", title="«Le due situazioni|The two situations»")
 
 # %% [it]
-# Con differenza vera **zero** il test ingenuo trova quasi sempre un effetto «significativo». È il modo più
-# facile di scoprire cose che non esistono.
+# Con differenza vera **zero** il test ingenuo trova un effetto «significativo» circa due volte su tre, invece
+# di una su venti: cambia il numero della prova e conta. È il modo più facile di scoprire cose che non esistono.
 #
 # ## Statistiche senza formula
 #
@@ -129,8 +129,9 @@ def compare(shift, memory, seed):
 # cambia il risultato. Attenzione: anche lui suppone valori indipendenti, quindi qui si prende una lettura
 # ogni venti.
 # %% [en]
-# With a true difference of **zero** the naive test nearly always finds a "significant" effect. It is the
-# easiest way to discover things that do not exist.
+# With a true difference of **zero** the naive test finds a "significant" effect about twice out of three,
+# instead of once in twenty: change the trial number and count. It is the easiest way to discover things that
+# do not exist.
 #
 # ## Statistics without a formula
 #

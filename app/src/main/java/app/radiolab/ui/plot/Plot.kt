@@ -50,7 +50,9 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.radiolab.core.plot.compact
@@ -375,7 +377,9 @@ private fun DrawScope.grid(f: Frame, x: Axis, y: Axis, measurer: TextMeasurer, s
     for ((i, t) in xt.at.withIndex()) {
         val px = f.px(t)
         drawLine(Lab.Grid, Offset(px, f.rect.top), Offset(px, f.rect.bottom), hair)
-        val l = measurer.measure(xt.labels[i], style)
+        // A name that is too long for its place is cut, so that it does not cover the next one.
+        val room = if (x.names.isEmpty() || xt.at.size < 2) Constraints() else Constraints(maxWidth = (f.px(xt.at[1]) - f.px(xt.at[0]) - 4.dp.toPx()).toInt().coerceAtLeast(1))
+        val l = measurer.measure(xt.labels[i], style, TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = room)
         val at = (px - l.size.width / 2f).coerceIn(0f, max(0f, size.width - l.size.width))
         drawText(l, topLeft = Offset(at, f.rect.bottom + 3.dp.toPx()))
     }

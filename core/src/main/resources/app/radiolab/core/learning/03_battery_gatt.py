@@ -112,8 +112,8 @@ charge = np.array([0, 5, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
 volt = np.array([3.30, 3.60, 3.68, 3.74, 3.77, 3.80, 3.84, 3.90, 3.98, 4.06, 4.13, 4.20])
 
 @widgets.interact(
-    percent=widgets.Slider(1, 99, value=level, unit="%"),
-    error=widgets.Slider(0, 60, value=20, unit="mV"),
+    percent=widgets.Slider(1, 99, value=level, unit="%", label="«Carica|Charge»"),
+    error=widgets.Slider(0, 60, value=20, unit="mV", label="«Errore di misura|Measurement error»"),
 )
 def meaning(percent, error):
     v = np.interp(percent, charge, volt)

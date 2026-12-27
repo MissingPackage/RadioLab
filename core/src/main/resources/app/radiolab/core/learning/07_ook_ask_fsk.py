@@ -52,7 +52,7 @@ with plot.panels(3, 1, title="«Gli stessi bit, tre onde|The same bits, three wa
     low=widgets.Slider(0, 0.9, value=0.35, label="«Ampiezza dello zero (ASK)|Amplitude of the zero (ASK)»"),
 )
 def look(kind, deviation, low):
-    many = signals.random_bits(64, seed=3)
+    many = signals.random_bits(16, seed=3)
     s = {"OOK": lambda: signals.ook(many, FS, RATE), "ASK": lambda: signals.ask(many, FS, RATE, low=low), "FSK": lambda: signals.fsk(many, FS, RATE, deviation=deviation)}[kind]()
     plot.domains(s, nfft=64, title=kind)
 
@@ -95,7 +95,7 @@ def fade(loss, noise):
     fsk = received(signals.fsk(many, FS, RATE, deviation=2000))
     t = np.arange(n) / FS
     up, down = (np.abs((fsk * np.exp(-2j * np.pi * f * t)).mean(axis=1)) for f in (2000, -2000))
-    names = ["OOK, «soglia fissa|fixed threshold»", "OOK, «soglia adattata|adapted threshold»", "FSK"]
+    names = ["«OOK fissa|OOK fixed»", "«OOK adattata|OOK adapted»", "FSK"]
     wrong = [np.mean((ook > 0.5) != many), np.mean((ook > gain / 2) != many), np.mean((up > down) != many)]
     for name, e in zip(names, wrong):
         print(f"{name:<24} {e:7.2%} «errori|errors»")

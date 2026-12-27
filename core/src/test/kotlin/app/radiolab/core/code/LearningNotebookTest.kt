@@ -68,8 +68,10 @@ class LearningNotebookTest {
             seen += e
             if (e is PythonEvent.InputRequested) session!!.answer("")
             if (e !is PythonEvent.Finished) continue
+            // The error of a function called by a control is shown in its place, and the cell ends well.
             val failure = seen.filterIsInstance<PythonEvent.Failure>().firstOrNull()
-            assertEquals("$what: ${failure?.text}", RunOutcome.DONE, e.outcome)
+            assertEquals(what, "", failure?.text.orEmpty())
+            assertEquals(what, RunOutcome.DONE, e.outcome)
             assertEquals(what, "", seen.filterIsInstance<PythonEvent.Output>().filter { it.error }.joinToString("") { it.text })
             if (System.getenv("SHOW_EXAMPLES") != null) println("== $what, ${"%.2f".format(e.seconds)} s, ${seen.count { it is PythonEvent.Plot }} plots\n" + seen.filterIsInstance<PythonEvent.Output>().joinToString("") { it.text }.take(1500))
             return seen

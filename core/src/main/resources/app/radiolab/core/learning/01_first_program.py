@@ -75,9 +75,9 @@ import numpy as np
 from radiolab import widgets
 
 @widgets.interact(
-    mu=widgets.Slider(-90, -30, value=-61, unit="dBm"),
-    sigma=widgets.Slider(0.5, 8, value=2.5, unit="dB"),
-    count=widgets.Slider(10, 5000, value=1000),
+    mu=widgets.Slider(-90, -30, value=-61, unit="dBm", label="«Media μ|Mean μ»"),
+    sigma=widgets.Slider(0.5, 8, value=2.5, unit="dB", label="«Dispersione σ|Spread σ»"),
+    count=widgets.Slider(10, 5000, value=1000, label="«Pacchetti|Packets»"),
 )
 def packets(mu, sigma, count):
     rng = np.random.default_rng(1)          # «stesso seme, stessi numeri|same seed, same numbers»

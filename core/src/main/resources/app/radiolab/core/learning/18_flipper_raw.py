@@ -58,13 +58,13 @@ plot.waveform(recording, title="«Portante presente o assente|Carrier present or
 def durations(gap, width):
     pieces = recording.bursts(gap=gap)
     print(len(pieces), "«pezzi, di|pieces, of»", [len(p) for p in pieces], "«durate|durations»")
-    piece = max(pieces, key=len)
-    with plot.figure(title="«Durate nel pezzo più lungo|Durations in the longest piece»", xlabel="µs", xlim=(0, 1500)) as f:
+    piece = pieces[min(1, len(pieces) - 1)]
+    with plot.figure(title="«Durate nel secondo pezzo|Durations in the second piece»", xlabel="µs", xlim=(0, 1500)) as f:
         for name, values in (("«impulsi|pulses»", piece.pulses), ("«pause|gaps»", piece.gaps)):
             counts, edges = np.histogram(values, np.arange(0, 1500 + width, width))
             f.step(edges[:-1], counts, label=name)
 
-piece = max(recording.bursts(), key=len)
+piece = recording.bursts()[1]   # «viene dopo un silenzio: davanti non ha rumore|it comes after a silence: no noise before it»
 for c in subghz.cluster(np.abs(piece.durations)):
     print(f"{c.center:6.0f} µs ± {c.sd:3.0f}, {c.count} «volte|times»")
 
@@ -121,12 +121,12 @@ def halves(unit, shift):
     print(f"{len(bits)} bit, {violations} «coppie impossibili|impossible pairs»")
 
 # %% [it]
-# Con l'allineamento giusto le coppie impossibili sono quasi zero, salvo ai bordi dove c'è rumore. Con quello sbagliato sono tante:
-# il protocollo si controlla da solo. La fila di 1 iniziale è il preambolo, poi viene una parola fissa di
+# Le coppie impossibili sono tante: si è partiti a metà di un bit. Accendi «Parti mezzo bit dopo» e quasi
+# spariscono; con un $T$ sbagliato tornano. Il protocollo si controlla da solo. La fila di 1 iniziale è il preambolo, poi viene una parola fissa di
 # sincronismo, poi i dati. Il lettore dell'app, che conosce le regole, conferma:
 # %% [en]
-# With the right alignment the impossible pairs are nearly zero, except at the edges where there is noise. With the wrong one they are
-# many: the protocol checks itself. The initial row of 1 is the preamble, then comes a fixed sync word, then the
+# The impossible pairs are many: the start was in the middle of a bit. Turn on "Start half a bit later" and they
+# nearly vanish; with a wrong $T$ they come back. The protocol checks itself. The initial row of 1 is the preamble, then comes a fixed sync word, then the
 # data. The reader of the app, which knows the rules, confirms:
 
 # %%

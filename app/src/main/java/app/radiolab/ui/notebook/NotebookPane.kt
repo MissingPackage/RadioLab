@@ -8,17 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -46,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -127,64 +126,63 @@ private fun CellView(state: CodeState, notebook: NotebookState, cell: CellState,
     val selected = notebook.selected == cell.id
     val editing = selected && notebook.editing
     val code = cell.kind == CellKind.CODE
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.padding(vertical = 2.dp).width(3.dp).fillMaxHeight().background(if (selected) Lab.Amber else Color.Transparent))
-        Column(Modifier.weight(1f).padding(start = 5.dp, end = 8.dp)) {
-            if (code || selected) CellBar(notebook, cell, selected, editing)
-            when {
-                cell.collapsed -> Text(
-                    cell.document.text.lineSequence().firstOrNull { it.isNotBlank() } ?: tr("(vuota)", "(empty)"),
-                    Modifier.fillMaxWidth().clickable { notebook.collapse(cell) }.padding(10.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = LocalMono.current), color = Lab.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                editing -> {
-                    val requester = remember { BringIntoViewRequester() }
-                    val document = cell.document
-                    val options = remember(state.fontSize, state.wrap, cell.kind) {
-                        EditorOptions(
-                            state.fontSize, state.wrap || !code, fit = true,
-                            localModules = { services.workspace.files(notebook.project).filter { !it.directory && it.extension == "py" }.map { it.path.removeSuffix(".py").replace('/', '.') } },
-                            before = { notebook.cells.takeWhile { it !== cell }.filter { it.kind == CellKind.CODE }.joinToString("\n") { it.document.text } },
-                            onShortcut = {
-                                when (it) {
-                                    Shortcut.RUN -> notebook.runSelected()
-                                    Shortcut.STOP -> notebook.stop()
-                                    Shortcut.SAVE -> state.active?.let { d -> state.save(services, d, snapshot = true) }
-                                    Shortcut.FIND -> Unit
-                                }
-                            },
-                        )
-                    }
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Screen).bringIntoViewRequester(requester)) {
-                        key(document) { services.editor.Editor(document, options, Modifier.fillMaxWidth().heightIn(min = 44.dp)) }
-                    }
-                    // The page follows the cursor, above the keyboard.
-                    val keyboard = LocalKeyboardVisible.current
-                    LaunchedEffect(document.line, keyboard, document.handle) {
-                        delay(60)
-                        if (notebook.wantsKeyboard) {
-                            notebook.wantsKeyboard = false
-                            document.handle?.focus()
-                        }
-                        document.handle?.caret()?.let { (top, bottom) -> requester.bringIntoView(Rect(0f, top, 1f, bottom + (bottom - top))) }
-                    }
+    // The bar of the chosen cell is only drawn: asking the content for its height would measure rows that wrap wrongly.
+    val bar = Modifier.drawBehind { if (selected) drawRect(Lab.Amber, Offset(0f, 2.dp.toPx()), Size(3.dp.toPx(), size.height - 4.dp.toPx())) }
+    Column(Modifier.fillMaxWidth().then(bar).padding(start = 8.dp, end = 8.dp)) {
+        if (code || selected) CellBar(notebook, cell, selected, editing)
+        when {
+            cell.collapsed -> Text(
+                cell.document.text.lineSequence().firstOrNull { it.isNotBlank() } ?: tr("(vuota)", "(empty)"),
+                Modifier.fillMaxWidth().clickable { notebook.collapse(cell) }.padding(10.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = LocalMono.current), color = Lab.TextDim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            editing -> {
+                val requester = remember { BringIntoViewRequester() }
+                val document = cell.document
+                val options = remember(state.fontSize, state.wrap, cell.kind) {
+                    EditorOptions(
+                        state.fontSize, state.wrap || !code, fit = true,
+                        localModules = { services.workspace.files(notebook.project).filter { !it.directory && it.extension == "py" }.map { it.path.removeSuffix(".py").replace('/', '.') } },
+                        before = { notebook.cells.takeWhile { it !== cell }.filter { it.kind == CellKind.CODE }.joinToString("\n") { it.document.text } },
+                        onShortcut = {
+                            when (it) {
+                                Shortcut.RUN -> notebook.runSelected()
+                                Shortcut.STOP -> notebook.stop()
+                                Shortcut.SAVE -> state.active?.let { d -> state.save(services, d, snapshot = true) }
+                                Shortcut.FIND -> Unit
+                            }
+                        },
+                    )
                 }
-                code -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Screen).clickable(onClickLabel = tr("Modifica", "Edit")) { notebook.select(cell) }) {
-                    CodeText(cell.document.text.ifEmpty { " " }, fontSize = state.fontSize)
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Screen).bringIntoViewRequester(requester)) {
+                    key(document) { services.editor.Editor(document, options, Modifier.fillMaxWidth().heightIn(min = 44.dp)) }
                 }
-                else -> Box(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Scegli la cella", "Select the cell")) { if (selected) notebook.select(cell, edit = true) else notebook.select(cell, edit = false) }.padding(horizontal = 6.dp, vertical = 4.dp)) {
-                    if (cell.blank) Text(tr("Cella di testo vuota: toccala due volte per scrivere.", "Empty text cell: tap it twice to write."), style = MaterialTheme.typography.bodyMedium, color = Lab.TextDim)
-                    else if (cell.kind == CellKind.RAW) CodeText(cell.document.text, null)
-                    else MarkdownView(cell.document.text) { path ->
-                        try {
-                            services.workspace.file(notebook.project, path).takeIf { it.isFile && it.length() < 32 shl 20 }?.readBytes()?.let(services.decodeImage)
-                        } catch (_: Exception) {
-                            null
-                        }
+                // The page follows the cursor, above the keyboard.
+                val keyboard = LocalKeyboardVisible.current
+                LaunchedEffect(document.line, keyboard, document.handle) {
+                    delay(60)
+                    if (notebook.wantsKeyboard) {
+                        notebook.wantsKeyboard = false
+                        document.handle?.focus()
+                    }
+                    document.handle?.caret()?.let { (top, bottom) -> requester.bringIntoView(Rect(0f, top, 1f, bottom + (bottom - top))) }
+                }
+            }
+            code -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Lab.Screen).clickable(onClickLabel = tr("Modifica", "Edit")) { notebook.select(cell) }) {
+                CodeText(cell.document.text.ifEmpty { " " }, fontSize = state.fontSize)
+            }
+            else -> Box(Modifier.fillMaxWidth().clickable(onClickLabel = tr("Scegli la cella", "Select the cell")) { if (selected) notebook.select(cell, edit = true) else notebook.select(cell, edit = false) }.padding(horizontal = 6.dp, vertical = 4.dp)) {
+                if (cell.blank) Text(tr("Cella di testo vuota: toccala due volte per scrivere.", "Empty text cell: tap it twice to write."), style = MaterialTheme.typography.bodyMedium, color = Lab.TextDim)
+                else if (cell.kind == CellKind.RAW) CodeText(cell.document.text, null)
+                else MarkdownView(cell.document.text) { path ->
+                    try {
+                        services.workspace.file(notebook.project, path).takeIf { it.isFile && it.length() < 32 shl 20 }?.readBytes()?.let(services.decodeImage)
+                    } catch (_: Exception) {
+                        null
                     }
                 }
             }
-            if (code && cell.outputs.isNotEmpty() && !cell.collapsed) Box(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) { CellOutputs(cell, height, onEnlarge, onLine) }
         }
+        if (code && cell.outputs.isNotEmpty() && !cell.collapsed) Box(Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)) { CellOutputs(cell, height, onEnlarge, onLine) }
     }
 }
 

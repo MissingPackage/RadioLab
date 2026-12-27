@@ -125,6 +125,7 @@ internal fun ProjectList(state: CodeState) {
                 }
             }
         }
+        item { LearningCard { state.learning = true } }
         if (projects.isEmpty()) item { Note(tr("Non ci sono ancora progetti. Il modo più rapido per cominciare è un nuovo progetto a partire da un esempio.", "There are no projects yet. The quickest way to start is a new project from an example.")) }
         items(projects, key = { it.name }) { ProjectRow(state, it) }
     }

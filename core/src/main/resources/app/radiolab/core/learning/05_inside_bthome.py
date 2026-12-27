@@ -128,8 +128,8 @@ def alter(position, value):
 useful = 1 + 2 + 2 + 2 + 2
 parts = {
     "«flag|flags»": 3,
-    "«lunghezza, tipo, servizio|length, type, service»": 4,
-    "«versione e tipi|version and types»": 15 - useful,
+    "«testa|header»": 4,          # «lunghezza, tipo, servizio|length, type, service»
+    "«tipi|types»": 15 - useful,   # «versione, e un byte per ogni tipo|version, and a byte for each type»
     "«valori|values»": useful,
     "«liberi|free»": 31 - 3 - 4 - 15,
 }

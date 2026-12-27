@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -143,17 +145,35 @@ private fun Rich(parts: List<Inline>, style: TextStyle, modifier: Modifier = Mod
     Text(text, modifier.then(open), style = style.copy(lineHeight = style.lineHeight * 1.08f), textAlign = align, inlineContent = content)
 }
 
+/** Every column is as wide as its longest cell, up to a limit after which text wraps; the cells of a row share its height. */
 @Composable
 private fun Table(t: Block.Table) = Box(Modifier.horizontalScroll(rememberScrollState())) {
-    Row {
+    val columns = t.header.size
+    val rows = listOf(t.header) + t.rows
+    Layout({
         val style = MaterialTheme.typography.bodyMedium
-        for (c in t.header.indices) Column(Modifier.width(IntrinsicSize.Max)) {
+        Box(Modifier.background(Lab.PanelHigh))
+        for (r in t.rows) Box(Modifier.background(Lab.Line))
+        for ((n, r) in rows.withIndex()) for (c in 0 until columns) {
             val align = when (t.align[c]) { 'c' -> TextAlign.Center; 'r' -> TextAlign.End; else -> TextAlign.Start }
-            val cell = Modifier.widthIn(max = 260.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)
-            Box(Modifier.background(Lab.PanelHigh)) { Rich(t.header[c], style.copy(fontWeight = FontWeight.SemiBold), cell, align) }
-            for (r in t.rows) {
-                Rich(r[c], style, cell, align)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Lab.Line))
+            Rich(r[c], if (n == 0) style.copy(fontWeight = FontWeight.SemiBold) else style, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), align)
+        }
+    }) { all, _ ->
+        val fills = all.take(rows.size)
+        val cells = all.drop(rows.size)
+        val widths = IntArray(columns) { c -> rows.indices.maxOf { cells[it * columns + c].maxIntrinsicWidth(Constraints.Infinity) }.coerceAtMost(260.dp.roundToPx()) }
+        val texts = cells.mapIndexed { n, m -> m.measure(Constraints.fixedWidth(widths[n % columns])) }
+        val heights = IntArray(rows.size) { r -> (0 until columns).maxOf { texts[r * columns + it].height } }
+        val line = 1.dp.roundToPx()
+        val width = widths.sum()
+        val drawn = fills.mapIndexed { r, m -> m.measure(Constraints.fixed(width, if (r == 0) heights[0] else line)) }
+        layout(width, heights.sum() + line * (rows.size - 1)) {
+            var y = 0
+            for (r in rows.indices) {
+                drawn[r].place(0, if (r == 0) 0 else y + heights[r])
+                var x = 0
+                for (c in 0 until columns) { texts[r * columns + c].place(x, y); x += widths[c] }
+                y += heights[r] + if (r == 0) 0 else line
             }
         }
     }

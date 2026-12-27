@@ -89,7 +89,7 @@ fun CodeScreen(state: CodeState) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (state.project == null) ProjectList(state) else Laboratory(state)
+        if (state.project == null) { if (state.learning) LearningList(state) else ProjectList(state) } else Laboratory(state)
         state.enlarged?.let { EnlargedOutput(state, it) }
         state.dialog?.let { CodeDialogs(state, it) }
     }

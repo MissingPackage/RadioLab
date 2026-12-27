@@ -47,7 +47,7 @@ with views:
 # Move $f$ and look for the three notes.
 
 # %%
-@widgets.interact(f=widgets.Slider(50, 500, value=100, step=1, unit="Hz"))
+@widgets.interact(f=widgets.Slider(50, 500, value=100, step=1, unit="Hz", label="«Frequenza f|Frequency f»"))
 def wind(f):
     z = chord.samples * np.exp(-2j * np.pi * f * chord.time)
     center = z.mean()
@@ -116,7 +116,7 @@ hopping = signals.Signal(np.exp(2j * np.pi * np.cumsum(hops) / FS), FS)
 
 @widgets.interact(
     nfft=widgets.Dropdown([16, 32, 64, 128, 256, 512], value=64, label="«Campioni per pezzo|Samples per piece»"),
-    snr=widgets.Slider(-10, 30, value=15, unit="dB"),
+    snr=widgets.Slider(-10, 30, value=15, unit="dB", label="SNR"),
 )
 def cut(nfft, snr):
     print(f"«un pezzo dura|a piece lasts» {nfft / FS * 1000:.0f} ms, «una riga è larga|a line is» {FS / nfft:.0f} Hz")

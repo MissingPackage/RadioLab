@@ -100,7 +100,7 @@ for temperature, humidity, good in read(subghz.synthesize("weather", {"Temperatu
 
 # %%
 @widgets.interact(
-    jitter=widgets.Slider(0, 200, value=60, unit="µs"),
+    jitter=widgets.Slider(0, 200, value=60, unit="µs", label="Jitter"),
     glitches=widgets.Slider(0, 0.05, value=0.005, label="Glitch"),
 )
 def disturbed(jitter, glitches):

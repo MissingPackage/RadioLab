@@ -15,11 +15,11 @@
 import numpy as np
 from radiolab import dsp, plot, signals, stats, widgets
 
-@widgets.interact(snr=widgets.Slider(-20, 30, value=5, unit="dB"))
+@widgets.interact(snr=widgets.Slider(-20, 30, value=5, unit="dB", label="SNR"))
 def bury(snr):
     tone = signals.sine(50, duration=0.4, sample_rate=5000)
     noisy = signals.awgn(tone, snr, seed=1)
-    a, b = views = plot.tabs("«Tempo|Time»", "«Frequenza|Frequency»")
+    a, b = views = plot.tabs("«Tempo|Time»", "«Frequenza|Frequency»", title="«Un tono nel rumore|A tone in noise»")
     with views:
         a.line(noisy.time, noisy.samples, label="«ricevuto|received»")
         a.line(tone.time, tone.samples, label="«segnale|signal»")
@@ -88,7 +88,7 @@ def floor(bandwidth, figure, needed):
 
 # %%
 @widgets.interact(
-    snr=widgets.Slider(-10, 10, value=-2, unit="dB"),
+    snr=widgets.Slider(-10, 10, value=-2, unit="dB", label="SNR"),
     samples=widgets.Slider(1, 100, value=10, label="«Campioni mediati|Samples averaged»"),
     threshold=widgets.Slider(0.5, 4, value=1.6, label="«Soglia (× rumore)|Threshold (× noise)»"),
 )
@@ -100,7 +100,7 @@ def detect(snr, samples, threshold):
     noise, signal = energy(0), energy(10 ** (snr / 20))
     curve = stats.roc(noise, signal)
     print(f"«falsi allarmi|false alarms» {np.mean(noise > threshold):.1%}, «segnali trovati|signals found» {np.mean(signal > threshold):.1%}, «area|area» {curve.auc:.3f}")
-    a, b = views = plot.tabs("«Potenze|Powers»", "ROC")
+    a, b = views = plot.tabs("«Potenze|Powers»", "ROC", title="«Rumore o segnale?|Noise or signal?»")
     with views:
         edges = np.linspace(0, max(4, signal.max()), 121)
         for name, x in (("«solo rumore|noise only»", noise), ("«segnale e rumore|signal and noise»", signal)):

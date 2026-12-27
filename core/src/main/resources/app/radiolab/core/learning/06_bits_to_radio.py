@@ -42,12 +42,12 @@ print(letter, "=", ord(letter), "=", bits)
 
 # %%
 @widgets.interact(
-    bit_rate=widgets.Slider(100, 2000, value=500, step=100, unit="bit/s"),
-    carrier=widgets.Slider(1000, 8000, value=3000, step=500, unit="Hz"),
+    bit_rate=widgets.Slider(100, 2000, value=500, step=100, unit="bit/s", label="«Velocità|Speed»"),
+    carrier=widgets.Slider(1000, 8000, value=3000, step=500, unit="Hz", label="«Portante|Carrier»"),
 )
 def transmit(bit_rate, carrier):
     wave = signals.ook(bits, 48000, bit_rate, carrier=carrier)
-    time_view, frequency_view = views = plot.tabs("«Tempo|Time»", "«Frequenza|Frequency»")
+    time_view, frequency_view = views = plot.tabs("«Tempo|Time»", "«Frequenza|Frequency»", title="«La lettera trasmessa|The letter transmitted»")
     with views:
         time_view.line(wave.time * 1000, wave.samples, label="«onda|wave»")
         time_view.line(wave.time * 1000, dsp.envelope(wave), label="«inviluppo|envelope»")
@@ -105,13 +105,13 @@ plot.waveform(base, title="«La lettera senza la portante|The letter without the
 # with a threshold: averaging is what lets it read even when the eye sees nothing any more.
 
 # %%
-@widgets.interact(snr=widgets.Slider(-20, 20, value=5, unit="dB"), seed=widgets.Slider(0, 50, value=1, label="«Rumore n.|Noise no.»"))
+@widgets.interact(snr=widgets.Slider(-20, 20, value=5, unit="dB", label="SNR"), seed=widgets.Slider(0, 50, value=1, label="«Rumore n.|Noise no.»"))
 def receive(snr, seed):
     noisy = signals.awgn(signals.ook(bits, 48000, 500), snr, seed=seed)
     result = dsp.demodulate(noisy)
     code = int("".join(map(str, result.bits)), 2)
-    print("«trasmessi|sent»  ", *bits)
-    print("«ricevuti|received»", *result.bits, "→", chr(code) if 32 <= code < 127 else "?", f"({result.errors} «errori|errors»)")
+    print(f"{'«trasmessi|sent»':<10}", *bits)
+    print(f"{'«ricevuti|received»':<10}", *result.bits, "→", chr(code) if 32 <= code < 127 else "?", f"({result.errors} «errori|errors»)")
     plot.line(noisy.time * 1000, noisy.real, title="«Ciò che arriva (I)|What arrives (I)»", xlabel="ms", ylabel="«Ampiezza|Amplitude»")
 
 # %% [it]

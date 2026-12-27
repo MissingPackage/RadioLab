@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import app.radiolab.core.tr
 import app.radiolab.ui.AppState
 import app.radiolab.ui.LocalServices
+import app.radiolab.ui.Place
+import app.radiolab.ui.code.LearningCard
 import app.radiolab.ui.components.Body
 import app.radiolab.ui.components.LabField
 import app.radiolab.ui.components.Note
@@ -57,7 +59,8 @@ fun CourseScreen(state: AppState) {
 
 @Composable
 private fun LessonList(state: AppState) {
-    val experiments = LocalServices.current.experiments
+    val services = LocalServices.current
+    val experiments = services.experiments
     val done by experiments.completedLessons.collectAsState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 660.dp
@@ -71,6 +74,11 @@ private fun LessonList(state: AppState) {
                 }
                 val next = Lessons.all.firstOrNull { it.id !in done }
                 if (next != null) PrimaryButton(if (count == 0) tr("Comincia", "Start") else tr("Continua: ${next.title}", "Continue: ${next.title}")) { state.course.open = next.id }
+            }
+            LearningCard {
+                state.code.closeProject(services.code, services.preferences)
+                state.code.learning = true
+                state.go(Place.CODE)
             }
             if (wide) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val (left, right) = Lessons.chapters.withIndex().partition { it.index % 2 == 0 }
