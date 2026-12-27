@@ -264,7 +264,10 @@ class PathLoss(Regression):
     def summary(self):
         text = (f"RSSI at 1 m: {self.p0:.1f} dBm\nexponent n = {self.exponent:.2f}, 95% interval {self.exponent_interval()}\n"
                 f"fluctuations σ = {self.sigma:.1f} dB, {self.n} readings")
-        if self.exponent > 0:
+        # Where power hardly falls the factor would be enormous, or too large to be computed.
+        if self.exponent <= 0 or self.sigma > 30 * self.exponent:
+            text += "\nthe power does not fall enough with the distance: these data cannot give a distance"
+        else:
             text += f"\none reading gives the distance within a factor of {10 ** (self.sigma / (10 * self.exponent)):.2f} (one σ)"
         return text
 

@@ -66,12 +66,14 @@ class SimulatedScript(private val radio: SimulatedRadio) {
 
         val duration = number(config, "duration") ?: 1.0
         val interval = number(config, "interval") ?: 0.1
-        // The columns that the script announces: a time and one value.
+        // The columns that the script announces: a time and the values, all equal.
         val source = flipper.onDevice { flipper.files[path]!!.decodeToString() }
-        csv.append(Regex("""begin\([^;]*\[([^\]]*)]\);""").find(source)!!.groupValues[1].replace(" ", "")).append('\n')
+        val columns = Regex("""begin\([^;]*\[([^\]]*)]\);""").find(source)!!.groupValues[1].replace(" ", "")
+        csv.append(columns).append('\n')
         var time = 0.0
         while (time < duration - 1e-9) {
-            csv.append("%.1f,%s\n".format(java.util.Locale.ROOT, time, if (csv.lines().size == 4) "" else "%.1f".format(java.util.Locale.ROOT, time * 2)))
+            val value = if (csv.lines().size == 4) "" else "%.1f".format(java.util.Locale.ROOT, time * 2)
+            csv.append("%.1f".format(java.util.Locale.ROOT, time)).append(",$value".repeat(columns.count { it == ',' })).append('\n')
             tell("RUNNING", time)
             if (time >= duration / 2) when (ending) {
                 Ending.GOOD -> Unit
