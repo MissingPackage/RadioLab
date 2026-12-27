@@ -165,6 +165,9 @@ class PythonLab(connector: PythonConnector, library: AppLibrary, internal val sc
 
     fun resetVariables() = session.reset()
 
+    /** Ends the process, as Android may do when it needs the memory. The next run starts a new one. */
+    fun shutdown() = session.shutdown()
+
     fun restart() {
         note(tr("Python riparte da zero: variabili e librerie caricate vengono dimenticate.", "Python starts afresh: variables and loaded libraries are forgotten."))
         session.restart()

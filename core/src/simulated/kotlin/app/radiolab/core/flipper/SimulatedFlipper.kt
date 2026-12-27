@@ -22,7 +22,11 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
         put("/ext/apps/Scripts", null)
         put("/ext/apps/Scripts/hello.js", "print(\"hello\");".toByteArray())
     }
+    /** The app that is open, with its arguments. */
     val started = ArrayList<Pair<String, String>>()
+
+    /** Every app opened so far. */
+    val history = ArrayList<Pair<String, String>>()
 
     /** Name or path under which the firmware lets the script runner be opened; null if it does not. */
     var runner: String? = "JS Runner"
@@ -184,6 +188,7 @@ class SimulatedFlipper(override val mtu: Int = 517, private val mute: Set<Int> =
                 "js" in path.lowercase() && path != runner -> refuse(q, RpcProblem.BAD_PARAMETERS)
                 else -> {
                     started += path to f.text(2)
+                    history += path to f.text(2)
                     done(q)
                     // Every change of the display is sent, as the firmware does.
                     if (showing) show()

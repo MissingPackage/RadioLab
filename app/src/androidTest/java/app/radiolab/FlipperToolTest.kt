@@ -33,6 +33,7 @@ import app.radiolab.core.flipper.FlipperKey
 import app.radiolab.core.flipper.FlipperScripts
 import app.radiolab.core.flipper.SimulatedScript
 import app.radiolab.core.notebook.CellOutput
+import app.radiolab.core.python.PythonPhase
 import app.radiolab.core.python.RunOutcome
 import app.radiolab.core.tr
 import app.radiolab.ui.AppState
@@ -82,6 +83,8 @@ class FlipperToolTest {
         val s = (compose.activity.application as RadioLabApplication).services
         val python = PythonLab(ServiceConnector(compose.activity.application), DeviceFunctions(radio, ScriptedUser(), MemoryArchive()), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
         val code = CodeServices(s.code.workspace, python, s.code.transfer, s.code.editor, s.code.decodeImage)
+        // The session of the app and the one of this test share the process of Python: one at a time.
+        end(s.code.python)
         services = Services(s.scanner, s.gatt, s.peripheral, s.experiments, s.files, s.registry, s.sessions, preferences, code, gate, desk)
         compose.setContent {
             RadioLabTheme(FontFamily.Monospace) {
@@ -90,9 +93,17 @@ class FlipperToolTest {
         }
     }
 
+    private fun end(python: PythonLab) {
+        python.shutdown()
+        Thread.sleep(300)
+        repeat(100) { if (python.status.value.phase != PythonPhase.OFF) Thread.sleep(100) }
+        assertEquals(PythonPhase.OFF, python.status.value.phase)
+    }
+
     @After fun clean() {
         compose.runOnUiThread { state.code.closeProject(services.code, preferences) }
         compose.waitForIdle()
+        end(services.code.python)
         for (p in services.code.workspace.projects()) services.code.workspace.delete(p.name)
     }
 
@@ -153,8 +164,6 @@ class FlipperToolTest {
             state.code.open(services.code, preferences, name)
         }
         compose.waitUntil(5000) { state.code.active != null }
-        // The session of the app and the one of this test share the process of Python.
-        (compose.activity.application as RadioLabApplication).services.code.python.restart()
     }
 
     private fun waitForPython() {
@@ -171,12 +180,11 @@ class FlipperToolTest {
         val lab = services.code.python
         assertEquals(lab.console.value.lines.joinToString("\n") { it.text }, RunOutcome.DONE, lab.last.value!!.outcome)
         assertEquals(2, lab.outputs.value.size)
-        assertEquals("JS Runner", flipper.started.single().first)
+        assertEquals("JS Runner", flipper.history.single().first)
         val saved = services.code.workspace.files("Noise").map { it.path }
         assertTrue("$saved", saved.any { it.endsWith("experiment.json") } && saved.any { it.endsWith("results.csv") })
         compose.runOnUiThread { state.code.view = CodeView.PLOTS; state.code.side = CodeView.PLOTS }
         shot("experiment")
-        lab.restart()
     }
 
     @Test fun theNotebookOnPropagationMeasuresABeacon() {
@@ -194,7 +202,6 @@ class FlipperToolTest {
         val boxes = notebook.cells.indexOfLast { c -> c.outputs.any { it is CellOutput.Plot && it.spec.title.startsWith(tr("RSSI a ogni potenza", "RSSI at each power")) } }
         compose.onNodeWithTag("cells").performScrollToIndex(boxes)
         shot("propagation")
-        services.code.python.restart()
     }
 
     @Test fun problemsLeadToTheirLine() {

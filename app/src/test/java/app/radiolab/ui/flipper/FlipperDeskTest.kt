@@ -32,6 +32,8 @@ class FlipperDeskTest {
         override fun allow(request: AccessRequest) = false
         override fun choose(flippersOnly: Boolean): String? {
             asked++
+            // A person chooses among the names on the screen: the Flipper must have been heard.
+            while (radio.heard.none { it.address == flipper.address }) Thread.sleep(5)
             return flipper.address
         }
     }
