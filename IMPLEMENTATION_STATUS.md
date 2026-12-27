@@ -47,6 +47,8 @@ Measured on 2026-12-27 on the emulator of GitHub Actions (Android 16, x86_64, no
 | Memory of the app after the twenty notebooks | not measured | 80 to 84 MB |
 | Memory of the Python process, with NumPy, SciPy and the results of the twenty notebooks | not measured | 231 to 237 MB |
 
+The times change with the load of the machine: a second run of 2.5.0 gave about 2.2 s.
+
 Python starts only when a program is run, in a process of its own, so those who do not use it do not pay for its memory.
 
 ## Known limits
