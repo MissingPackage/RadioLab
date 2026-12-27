@@ -40,6 +40,9 @@ android {
         }
     }
 
+    // The tests run on the same build that is published: a debuggable one starts and draws more slowly.
+    testBuildType = "release"
+
     // Simulated devices, shared with the tests of the core.
     for (tests in listOf("test", "androidTest")) sourceSets.named(tests) { kotlin.directories += "../core/src/simulated/kotlin" }
 
@@ -94,5 +97,4 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
-    debugImplementation(libs.compose.ui.test.manifest)
 }

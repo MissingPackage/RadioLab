@@ -16,6 +16,7 @@ import threading
 import time
 import traceback
 import types
+import warnings
 
 from . import bridge, display, inspection
 
@@ -132,6 +133,8 @@ class Host:
         selectors.DefaultSelector = _Selector
         os.environ.setdefault("MPLBACKEND", "module://radiolab_host.pictures")
         os.environ.setdefault("MPLCONFIGDIR", os.path.join(self.home, "matplotlib"))
+        # As in an ordinary Python: `open(...).read()` in one line is not worth a warning.
+        warnings.filterwarnings("ignore", category=ResourceWarning)
         self._fresh_namespace(None)
         # Deep recursion inside C extensions needs more than the default stack of a secondary thread.
         threading.stack_size(16 * 1024 * 1024)

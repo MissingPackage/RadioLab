@@ -9,6 +9,7 @@
 - Projects are also exported as a ZIP with the versions of the libraries and the checksum of every file.
 
 ### Changed
+- The published app is a release build instead of a debuggable one: it starts sooner and draws more smoothly. It installs over the previous versions as usual.
 - Long names under the bars of a plot are cut instead of covering one another.
 
 ### Fixed

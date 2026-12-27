@@ -49,7 +49,7 @@ internal fun LearningList(state: CodeState) {
             Text(tr("Notebook didattici", "Learning notebooks"), style = MaterialTheme.typography.titleMedium)
         }
         LazyVerticalGrid(
-            GridCells.Adaptive(300.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp),
+            GridCells.Adaptive(300.dp), Modifier.fillMaxSize(), state.learningPosition, contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {

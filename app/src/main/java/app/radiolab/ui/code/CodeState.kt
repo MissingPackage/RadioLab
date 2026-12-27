@@ -1,5 +1,6 @@
 package app.radiolab.ui.code
 
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
@@ -231,6 +232,7 @@ class CodeState {
 
     /** The list of the learning notebooks takes the place of that of the projects. */
     var learning by mutableStateOf(false)
+    internal val learningPosition = LazyGridState()
 
     val canGoBack: Boolean get() = enlarged != null || project != null || learning
 

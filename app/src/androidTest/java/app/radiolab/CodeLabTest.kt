@@ -355,7 +355,13 @@ class CodeLabTest {
             compose.runOnUiThread { notebook.runAll() }
             compose.waitUntil(180_000) { !notebook.running && !lab.busy && code.all { it.count != null } }
             Thread.sleep(200)
-            fun failures(o: List<CellOutput>): List<CellOutput> = o.flatMap { if (it is CellOutput.Controls) failures(it.outputs) else listOf(it) }.filter { it is CellOutput.Failure || it is CellOutput.Stream && it.error }
+            fun failures(o: List<CellOutput>): List<String> = o.flatMap { if (it is CellOutput.Controls) failures(it.outputs) else listOf(it) }.mapNotNull {
+                when {
+                    it is CellOutput.Failure -> it.trace.joinToString("\n")
+                    it is CellOutput.Stream && it.error -> it.text
+                    else -> null
+                }
+            }
             for (c in code) assertTrue("${n.name}\n${c.document.text}\n${failures(c.outputs)}", failures(c.outputs).isEmpty())
             if (n == LearningNotebook.MULTIPATH) shot("learning")
         }

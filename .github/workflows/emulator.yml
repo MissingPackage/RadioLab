@@ -38,7 +38,7 @@ jobs:
           python-version: "3.10"
       - uses: gradle/actions/setup-gradle@v6
       - name: Build the app and the tests
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest -Pabi=x86_64
+        run: ./gradlew :app:assembleRelease :app:assembleReleaseAndroidTest -Pabi=x86_64
       - name: Enable KVM and free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup
