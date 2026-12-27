@@ -54,7 +54,7 @@ def describe(value):
     if pandas is not None and isinstance(value, (pandas.DataFrame, pandas.Series)):
         return _table(value)
     module = type(value).__module__
-    if module == "radiolab.plot" and type(value).__name__ == "Figure":
+    if module == "radiolab.plot" and type(value).__name__ in ("Figure", "Panels"):
         if not value._shown:
             value.show()
         return None

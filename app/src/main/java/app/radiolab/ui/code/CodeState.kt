@@ -94,6 +94,8 @@ class CodeServices(
     val transfer: FileTransfer,
     val editor: EditorSlot,
     val decodeImage: (ByteArray) -> ImageBitmap?,
+    /** To PNG. */
+    val encodeImage: suspend (ImageBitmap) -> ByteArray,
 )
 
 /** A file open in the editor. */

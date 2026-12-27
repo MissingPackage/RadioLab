@@ -26,12 +26,13 @@ import androidx.compose.ui.unit.dp
 import app.radiolab.core.plot.compact
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LocalMono
+import kotlin.math.roundToInt
 
 /** Map of `z[column][row]` values, with rows from bottom to top. */
 class HeatData(val x: DoubleArray, val y: DoubleArray, val z: Array<DoubleArray>)
 
 @Composable
-fun Heatmap(data: HeatData, x: Axis, y: Axis, zLabel: String, low: Double, high: Double, modifier: Modifier = Modifier, height: Dp = 200.dp, points: List<Series> = emptyList()) {
+fun Heatmap(data: HeatData, x: Axis, y: Axis, zLabel: String, low: Double, high: Double, modifier: Modifier = Modifier, height: Dp = 200.dp, points: List<Series> = emptyList(), state: PlotState = rememberPlotState(), controls: Boolean = true) {
     if (data.x.size < 2 || data.y.size < 2) return
     val image = remember(data, low, high) {
         val w = data.x.size
@@ -47,15 +48,19 @@ fun Heatmap(data: HeatData, x: Axis, y: Axis, zLabel: String, low: Double, high:
     }
     val dx = (data.x[1] - data.x[0]) / 2
     val dy = (data.y[1] - data.y[0]) / 2
-    val ax = x.copy(min = data.x.first() - dx, max = data.x.last() + dx)
-    val ay = y.copy(min = data.y.first() - dy, max = data.y.last() + dy)
+    val ax = x.copy(min = x.min ?: (data.x.first() - dx), max = x.max ?: (data.x.last() + dx))
+    val ay = y.copy(min = y.min ?: (data.y.first() - dy), max = y.max ?: (data.y.last() + dy))
     val series = remember(points) { points.ifEmpty { listOf(Series("", doubleArrayOf(), doubleArrayOf(), Lab.Cyan, inLegend = false)) } }
     Column(modifier) {
-        Plot(series, ax, ay, height = height, cursors = false, background = { px, py, _ ->
-            val l = px(ax.min!!)
-            val r = px(ax.max!!)
-            val t = py(ay.max!!)
-            val b = py(ay.min!!)
+        Plot(series, ax, ay, height = height, state = state, controls = controls, pick = { px, py ->
+            val i = ((px - data.x.first()) / (data.x.last() - data.x.first()) * (data.x.size - 1)).roundToInt().coerceIn(data.x.indices)
+            val j = ((py - data.y.first()) / (data.y.last() - data.y.first()) * (data.y.size - 1)).roundToInt().coerceIn(data.y.indices)
+            "${compact(data.z[i][j], 4)} $zLabel".trimEnd()
+        }, background = { px, py, _ ->
+            val l = px(data.x.first() - dx)
+            val r = px(data.x.last() + dx)
+            val t = py(data.y.last() + dy)
+            val b = py(data.y.first() - dy)
             drawImage(image, dstOffset = IntOffset(l.toInt(), t.toInt()), dstSize = IntSize((r - l).toInt().coerceAtLeast(1), (b - t).toInt().coerceAtLeast(1)), filterQuality = FilterQuality.None)
         })
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

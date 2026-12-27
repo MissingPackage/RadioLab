@@ -82,7 +82,7 @@ class FlipperToolTest {
     @Before fun show() {
         val s = (compose.activity.application as RadioLabApplication).services
         val python = PythonLab(ServiceConnector(compose.activity.application), DeviceFunctions(radio, ScriptedUser(), MemoryArchive()), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
-        val code = CodeServices(s.code.workspace, python, s.code.transfer, s.code.editor, s.code.decodeImage)
+        val code = CodeServices(s.code.workspace, python, s.code.transfer, s.code.editor, s.code.decodeImage, s.code.encodeImage)
         // The session of the app and the one of this test share the process of Python: one at a time.
         end(s.code.python)
         services = Services(s.scanner, s.gatt, s.peripheral, s.experiments, s.files, s.registry, s.sessions, preferences, code, gate, desk)

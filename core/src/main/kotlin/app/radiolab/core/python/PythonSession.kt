@@ -416,7 +416,7 @@ class PythonSession(
             "value" -> onEvent(PythonEvent.Value(h.text("text").orEmpty(), TableData.read(h.obj("table")), h.text("latex")))
             "controls" -> onEvent(PythonEvent.Controls(h.int("group") ?: 0, h.objects("controls").mapNotNull(Control::read)))
             "area" -> onEvent(PythonEvent.Area(h.int("group"), h["whole"] != false))
-            "plot" -> onEvent(PythonEvent.Plot(PlotSpec.read(f)))
+            "plot" -> onEvent(PythonEvent.Plot(PlotSpec.read(f.header, f.blob)))
             "image" -> onEvent(PythonEvent.Image(f.blob, h.text("title").orEmpty(), h.number("aspect") ?: 1.0))
             "input" -> {
                 waitingForInput = true

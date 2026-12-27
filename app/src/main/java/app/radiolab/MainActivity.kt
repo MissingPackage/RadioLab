@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -28,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -67,11 +69,13 @@ import app.radiolab.ui.devices.ProgramGate
 import app.radiolab.ui.flipper.FlipperDesk
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.RadioLabTheme
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 
 /** Services live as long as the process: a running scan or peripheral does not depend on the visible screen. */
 class RadioLabApplication : Application() {
@@ -83,6 +87,13 @@ class RadioLabApplication : Application() {
         CodeServices(
             Workspace(File(filesDir, "code")), PythonLab(ServiceConnector(this), devices, scope), files, SoraEditor,
             decodeImage = { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() },
+            encodeImage = { image ->
+                withContext(Dispatchers.Default) {
+                    // A picture taken from the screen lives in the memory of the graphics chip, where it cannot be read.
+                    val copy = image.asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+                    ByteArrayOutputStream().also { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                }
+            },
         )
     }
     private val dao by lazy { LabDatabase.open(this).dao() }

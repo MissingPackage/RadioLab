@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from scipy.stats import norm, poisson
 
 from radiolab import dsp, plot, signals, stats
 from radiolab_host import bridge
@@ -18,6 +19,9 @@ def test_every_function_draws(app):
         lambda: plot.spectrum(tone), lambda: plot.psd(tone), lambda: plot.spectrogram(tone, nfft=64), lambda: plot.constellation(dsp.demodulate(iq), iq),
         lambda: plot.eye(iq), lambda: plot.autocorrelation(x), lambda: plot.regression(model), lambda: plot.regression(path),
         lambda: plot.residuals(model), lambda: plot.roc(stats.roc(x, x + 4)),
+        lambda: plot.polar([0, 1, 2, 3], [1, 2, 1, 0]), lambda: plot.polar([-3, -1, -8], degrees=True), lambda: plot.waterfall(tone, nfft=64),
+        lambda: plot.pdf(norm(-60, 4), data=x), lambda: plot.pdf(poisson(3), data=[1, 2, 2, 5]), lambda: plot.cdf(norm(-60, 4), data=x),
+        lambda: plot.bar(["on", "off"], [3, 4]), lambda: plot.boxes([x, x + 3], names=["near", "far"]), lambda: plot.line([1, 10], [1, 2], logx=True),
         lambda: plot.ber([dsp.ber_simulate("BPSK", db, 2000, seed=1) for db in (0, 4, 8)]),
     ]
     for d in drawings:
@@ -90,3 +94,60 @@ def test_missing_values_leave_gaps(app):
     plot.line([1, None, 3])
     _, y = app.series()
     assert np.isnan(y[1])
+
+
+def test_panels_are_sent_together(app):
+    tone = signals.sine(440, sample_rate=8000, duration=0.1)
+    with plot.panels(2, title="Both", shared=True) as p:
+        plot.waveform(tone, title="In time", on=p[0])
+        plot.spectrogram(tone, nfft=64, on=p[1])
+        assert not app.shown
+    header, blob = app.shown.pop()
+    inside = header["panels"]
+    assert header["title"] == "Both" and inside["shared"] and not inside["tabs"]
+    assert [q["title"] for q in inside["plots"]] == ["In time", ""]
+    used = [n for q in inside["plots"] for s in q["series"] for _, n in (s["x"], s["y"])] + [inside["plots"][1]["heat"][k][1] for k in "xyz"]
+    assert sum(used) * 8 == len(blob)
+
+    # Drawing again updates the same plot.
+    p[1].clear().line([1, 2])
+    p.show()
+    assert app.shown[0][0]["figure"] == header["figure"] and "heat" not in app.shown[0][0]["panels"]["plots"][1]
+
+
+def test_domains_show_one_view_at_a_time(app):
+    plot.domains(signals.sine(440, sample_rate=8000, duration=0.05))
+    inside = app.shown[0][0]["panels"]
+    assert inside["tabs"] and len(inside["plots"]) == 3 and all(q["title"] for q in inside["plots"])
+
+
+def test_an_empty_panel_is_an_error(app):
+    with pytest.raises(ValueError, match="empty"):
+        with plot.panels(2) as p:
+            p[0].line([1, 2])
+
+
+def test_names_take_the_place_of_numbers(app):
+    with plot.figure() as f:
+        f.bar(["AM", "FM"], [1, 2], label="first")
+        f.scatter(["FM", "PM"], [3, 4], label="second")
+    header, _ = app.shown[0]
+    assert header["x"]["names"] == ["AM", "FM", "PM"]
+    assert list(app.series(1)[0]) == [1, 2]
+
+
+def test_polar_angles_are_radians(app):
+    plot.polar([0, 90, 180], [1, 2, 3], degrees=True)
+    assert app.shown[0][0]["polar"] and np.allclose(app.series()[0], [0, np.pi / 2, np.pi])
+    with pytest.raises(ValueError, match="polar"):
+        plot.figure(polar=True).bar([1, 2], [1, 2]).show()
+
+
+def test_a_live_waterfall_keeps_the_last_rows(app):
+    view = plot.live_waterfall([1, 2, 3], rows=4, every=0)
+    for i in range(10):
+        view.add([i, i, i], at=i)
+    header, _ = app.shown[-1]
+    assert header["heat"]["y"][1] == 4 and len({h["figure"] for h, _ in app.shown}) == 1
+    with pytest.raises(ValueError, match="2 values"):
+        view.add([1, 2])

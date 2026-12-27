@@ -5,18 +5,24 @@ import app.radiolab.core.python.ControlKind
 import app.radiolab.core.python.PlotAxis
 import app.radiolab.core.python.PlotDraw
 import app.radiolab.core.python.PlotGuide
+import app.radiolab.core.python.PlotPanels
 import app.radiolab.core.python.PlotHeat
 import app.radiolab.core.python.PlotSeries
 import app.radiolab.core.python.PlotSpec
 import app.radiolab.core.python.PythonEvent
 import app.radiolab.core.python.TableData
+import app.radiolab.core.I18n
+import app.radiolab.core.Language
 import app.radiolab.core.plot.PlotSvg
+import app.radiolab.core.plot.ticks
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.log10
 
 class NotebookFileTest {
     private fun series(draw: PlotDraw, y: DoubleArray, upper: DoubleArray? = null, label: String = draw.name) =
@@ -27,6 +33,35 @@ class NotebookFileTest {
         listOf(series(PlotDraw.LINE, doubleArrayOf(-50.0, Double.NaN, -52.5)), series(PlotDraw.BAND, doubleArrayOf(-55.0, -56.0, -57.0), doubleArrayOf(-45.0, -46.0, -47.0))),
         listOf(PlotGuide(-60.0, "limit", false)), null,
     )
+
+    private val polar = PlotSpec(0, "Antenna", PlotAxis("", "", null, null, false), PlotAxis("Gain", "dB", null, null, false), false, listOf(series(PlotDraw.PATH, doubleArrayOf(-3.0, -20.0, Double.NaN, -1.0))), emptyList(), null, polar = true)
+
+    private fun panels(tabs: Boolean) = PlotSpec(5, "Together", PlotAxis("", "", null, null, false), PlotAxis("", "", null, null, false), false, emptyList(), emptyList(), null, panels = PlotPanels(listOf(plot, polar, plot), 2, tabs, !tabs))
+
+    @Test fun panelsSurviveWritingAndReading() {
+        val text = NotebookFile.write(Notebook(listOf(NotebookCell("a", CellKind.CODE, "x", listOf(CellOutput.Plot(panels(false))), 1))))
+        val p = (NotebookFile.read(text).cells.single().outputs.single() as CellOutput.Plot).spec
+        assertEquals("Together", p.title)
+        assertEquals(listOf(false, true, false), p.parts.map { it.polar })
+        assertEquals(2, p.panels!!.columns)
+        assertTrue(p.panels!!.shared)
+        assertEquals(listOf(-50.0, Double.NaN, -52.5), p.parts[0].series[0].y.toList())
+    }
+
+    @Test fun sharedAxesCoverTheSameRange() {
+        fun line(vararg x: Double) = PlotSpec(0, "", PlotAxis("", "", null, null, false), PlotAxis("", "", null, null, false), false, listOf(PlotSeries("", PlotDraw.LINE, x, x, null, null, null, null, false, false)), emptyList(), null)
+        val plots = listOf(line(1.0, 4.0), line(2.0, 9.0, Double.NaN))
+        for (p in PlotPanels(plots, 1, false, true).plots) assertEquals(1.0 to 9.0, p.x.min to p.x.max)
+        for (p in PlotPanels(plots, 1, false, false).plots) assertNull(p.x.min)
+    }
+
+    @Test fun logarithmicTicksAreRoundValues() {
+        assertEquals(listOf("10⁻³", "10⁻²", "10⁻¹"), ticks(-3.2, -0.9, 5, log = true).labels)
+        val narrow = I18n.within(Language.ENGLISH) { ticks(log10(15.0), log10(120.0), 5, log = true) }
+        assertEquals(listOf("20", "50", "100"), narrow.labels)
+        assertEquals(log10(50.0), narrow.at[1], 1e-12)
+        assertEquals(listOf("b", "c"), ticks(0.5, 2.5, 5, names = listOf("a", "b", "c", "d")).labels)
+    }
 
     @Test fun aNotebookSurvivesWritingAndReading() {
         val n = Notebook(
@@ -102,6 +137,9 @@ class NotebookFileTest {
         val y = doubleArrayOf(1.0, 10.0, Double.NaN, 100.0, 1000.0)
         val specs = PlotDraw.entries.flatMap { d -> listOf(false, true).map { log -> PlotSpec(0, "t", PlotAxis("a", "", null, null, false), PlotAxis("b", "", null, null, log), false, listOf(series(d, y, if (d == PlotDraw.BAND) y.map { it * 2 }.toDoubleArray() else null), series(d, y, y)), emptyList(), null) } } +
             plot + PlotSpec(0, "", PlotAxis("", "", null, null, false), PlotAxis("", "", null, null, false), false, emptyList(), emptyList(), PlotHeat(doubleArrayOf(0.0, 1.0, 2.0), doubleArrayOf(0.0, 1.0), Array(3) { c -> doubleArrayOf(c.toDouble(), 1.0) }, "dB", 0.0, 2.0)) +
+            polar + PlotSpec(0, "", PlotAxis("", "", null, null, true), PlotAxis("", "", null, null, true), false, listOf(series(PlotDraw.LINE, y)), listOf(PlotGuide(2.0, "two", true)), null) +
+            PlotSpec(0, "", PlotAxis("", "", null, null, false, listOf("AM", "FM")), PlotAxis("", "", null, null, false), false, listOf(series(PlotDraw.BARS, y)), emptyList(), null) +
+            panels(false) + panels(true) +
             PlotSpec(0, "IQ", PlotAxis("I", "", null, null, false), PlotAxis("Q", "", null, null, false), true, listOf(series(PlotDraw.POINTS, y)), emptyList(), null)
         for (s in specs) {
             val svg = PlotSvg.draw(s)

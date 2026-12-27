@@ -8,6 +8,15 @@ Several series on the same axes:
         fig.line(t, sent, label="sent")
         fig.scatter(t, received, label="received")
 
+Several plots with the same time axis, whose zoom and cursors move together:
+
+    with plot.panels(2, shared=True) as p:
+        p[0].line(t, voltage)
+        plot.spectrogram(x, on=p[1])
+
+`on` draws any plot of this module in a panel instead of on its own. `plot.tabs` shows one plot at
+a time, behind the names of the others.
+
 A unit written in parentheses at the end of a label, as in "Time (s)", is also
 used by the cursors. Outside the app the functions check their arguments and
 return the figure without showing it.
@@ -24,8 +33,8 @@ from radiolab_host import bridge
 from .signals import Signal
 
 __all__ = [
-    "figure", "Figure", "line", "scatter", "step", "stem", "bar", "band", "histogram", "density", "ecdf", "boxes", "heatmap", "waveform", "spectrum",
-    "psd", "spectrogram", "constellation", "eye", "autocorrelation", "regression", "residuals", "roc", "ber", "live", "Live",
+    "figure", "Figure", "line", "scatter", "step", "stem", "bar", "band", "histogram", "density", "ecdf", "boxes", "heatmap", "polar", "pdf", "cdf", "waveform", "spectrum",
+    "psd", "spectrogram", "waterfall", "domains", "constellation", "eye", "autocorrelation", "regression", "residuals", "roc", "ber", "live", "Live", "live_waterfall", "LiveWaterfall", "panels", "tabs", "Panels",
 ]
 
 COLORS = ("amber", "cyan", "rose", "violet")
@@ -63,6 +72,13 @@ def _axis(label):
     return {"label": unit[1], "unit": unit[2]} if unit else {"label": label, "unit": ""}
 
 
+def _names(x):
+    """The names on the axis if x is made of texts, None otherwise."""
+    if isinstance(x, str) or not hasattr(x, "__iter__") or not isinstance(next(iter(x), None), str):
+        return None
+    return [str(v) for v in x]
+
+
 def _reduce(x, y):
     """Lowest and highest value of each interval, in order of time: narrow peaks survive."""
     n = len(y)
@@ -79,15 +95,21 @@ def _reduce(x, y):
 class Figure:
     """Series on the same axes. `show` sends it to the app; calling it again updates the same plot."""
 
-    def __init__(self, title="", xlabel="", ylabel="", xlim=None, ylim=None, log=False, equal=False):
+    def __init__(self, title="", xlabel="", ylabel="", xlim=None, ylim=None, log=False, equal=False, logx=False, polar=False):
         self.id = next(_ids)
         self.title = str(title or "")
         self.xlabel, self.ylabel = xlabel, ylabel
         self.xlim, self.ylim = xlim, ylim
         #: Logarithmic vertical axis.
         self.log = bool(log)
+        #: Logarithmic horizontal axis.
+        self.logx = bool(logx)
         #: Same scale on both axes.
         self.equal = bool(equal)
+        #: x is an angle in radians and y the distance from the centre.
+        self.polar = bool(polar)
+        self._names = None
+        self._owner = None
         self._series = []
         self._guides = []
         self._heat = None
@@ -100,7 +122,23 @@ class Figure:
         if kind is None:
             self.show()
 
+    def clear(self):
+        """Removes what was drawn and keeps titles and axes, to draw something else."""
+        self._series, self._guides, self._heat, self._names, self._shown = [], [], None, None, False
+        return self
+
+    def _positions(self, x):
+        """Texts become the positions 0, 1, 2…, with their names on the axis."""
+        names = _names(x)
+        if names is None:
+            return x
+        self._names = self._names or []
+        self._names += [n for n in dict.fromkeys(names) if n not in self._names]
+        return [self._names.index(n) for n in names]
+
     def _add(self, draw, x, y, label, color, **more):
+        if y is not None:
+            x = self._positions(x)
         if y is None:
             if isinstance(getattr(x, "time", None), np.ndarray):
                 x, y = x.time, x  # A signal, or a recording of a device.
@@ -115,7 +153,7 @@ class Figure:
             raise ValueError(f"color must be one of {', '.join(COLORS)}")
         reduced = False
         if draw == "line":
-            if len(x) > 1 and np.any(np.diff(x) < 0):
+            if self.polar or len(x) > 1 and np.any(np.diff(x) < 0):
                 draw = "path"  # Not a function of x: joined in the order given.
             else:
                 x, y, reduced = _reduce(x, y)
@@ -144,6 +182,9 @@ class Figure:
         return self._add("stem", x, y, label, color)
 
     def bar(self, x, y=None, label="", color=None, width=None):
+        """Bars centred on x, which can also be a list of names."""
+        if y is not None and _names(x) is not None:
+            x, width = self._positions(x), 0.7 if width is None else width
         if width is None:
             p = np.unique(_numbers(x if y is not None else np.arange(len(x)), "x"))
             width = float(np.min(np.diff(p))) if len(p) > 1 else 1.0
@@ -194,25 +235,18 @@ class Figure:
         self._heat = {"x": x, "y": y, "z": a, "label": str(label), "low": lo, "high": hi if hi > lo else lo + 1}
         return self
 
-    def show(self):
-        """Sends the figure to the app."""
+    def _describe(self, put):
         if not self._series and self._heat is None:
             raise ValueError("The figure is empty")
-        parts, offset = [], 0
-
-        def put(array):
-            nonlocal offset
-            data = np.ascontiguousarray(array, dtype="<f8").tobytes()
-            parts.append(data)
-            place = [offset, len(data) // 8]
-            offset += len(data) // 8
-            return place
-
+        if self.polar and (self._heat is not None or any(s["draw"] not in ("line", "path", "points") for s in self._series)):
+            raise ValueError("A polar plot can only hold lines and points")
         x, y = _axis(self.xlabel), _axis(self.ylabel)
         for axis, limits in ((x, self.xlim), (y, self.ylim)):
             if limits is not None:
                 axis["min"], axis["max"] = (None if v is None else float(v) for v in limits)
-        y["log"] = self.log
+        x["log"], y["log"] = self.logx, self.log
+        if self._names:
+            x["names"] = self._names
         series = []
         for s in self._series:
             one = {k: v for k, v in s.items() if k not in ("x", "y", "upper") and v is not None}
@@ -220,21 +254,113 @@ class Figure:
             if s["upper"] is not None:
                 one["upper"] = put(s["upper"])
             series.append(one)
-        header = {"type": "plot", "figure": self.id, "title": self.title, "x": x, "y": y, "equal": self.equal, "series": series, "guides": self._guides}
+        header = {"title": self.title, "x": x, "y": y, "equal": self.equal, "polar": self.polar, "series": series, "guides": self._guides}
         if self._heat is not None:
             h = self._heat
             header["heat"] = {"x": put(h["x"]), "y": put(h["y"]), "z": put(h["z"]), "label": h["label"], "low": h["low"], "high": h["high"]}
-        bridge.emit(header, b"".join(parts))
-        self._shown = True
+        return header
+
+    def show(self):
+        """Sends the figure to the app. A figure inside panels is sent with the others."""
+        if self._owner is None:
+            _send(self)
         return self
 
+    def svg(self):
+        """The drawing as SVG text, on a white background. It works inside the app only."""
+        header, blob = _pack(self)
+        return bridge.call("plot.svg", blob, **header)[0]
 
-def figure(title="", xlabel="", ylabel="", xlim=None, ylim=None, log=False, equal=False):
-    """An empty figure to fill, best used in a `with` block, which shows it at the end."""
-    return Figure(title, xlabel, ylabel, xlim, ylim, log, equal)
+
+class Panels:
+    """Several figures shown together: `p[0]` is the first. Best used in a `with` block, which shows them at the end."""
+
+    def __init__(self, figures, columns=1, shared=False, title="", tabs=False):
+        self.id = next(_ids)
+        self.title = str(title or "")
+        self.columns, self.shared, self.tabs = int(columns), bool(shared), bool(tabs)
+        self._figures = list(figures)
+        self._shown = False
+        for f in self._figures:
+            f._owner = self
+
+    def __getitem__(self, position):
+        return self._figures[position]
+
+    def __len__(self):
+        return len(self._figures)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, value, trace):
+        if kind is None:
+            self.show()
+
+    def _describe(self, put):
+        return {"title": self.title, "panels": {"columns": self.columns, "shared": self.shared, "tabs": self.tabs, "plots": [f._describe(put) for f in self._figures]}}
+
+    def show(self):
+        """Sends all the figures to the app; calling it again updates them."""
+        _send(self)
+        return self
+
+    svg = Figure.svg
 
 
-_AXES = ("title", "xlabel", "ylabel", "xlim", "ylim", "log", "equal")
+def _pack(figure):
+    parts, offset = [], 0
+
+    def put(array):
+        nonlocal offset
+        data = np.ascontiguousarray(array, dtype="<f8").tobytes()
+        parts.append(data)
+        place = [offset, len(data) // 8]
+        offset += len(data) // 8
+        return place
+
+    header = figure._describe(put)
+    return {"figure": figure.id, **header}, b"".join(parts)
+
+
+def _send(figure):
+    header, blob = _pack(figure)
+    bridge.emit({"type": "plot", **header}, blob)
+    figure._shown = True
+
+
+def figure(title="", xlabel="", ylabel="", xlim=None, ylim=None, log=False, equal=False, logx=False, polar=False):
+    """An empty figure to fill, best used in a `with` block, which shows it at the end. `log` and `logx` make the vertical and the horizontal axis logarithmic."""
+    return Figure(title, xlabel, ylabel, xlim, ylim, log, equal, logx, polar)
+
+
+def panels(rows=1, columns=1, title="", shared=False):
+    """`rows` × `columns` empty figures shown as one. With `shared` the horizontal axes cover the same range, and zoom and cursors move together. On a narrow screen they go one under the other."""
+    if not (1 <= rows <= 12 and 1 <= columns <= 4):
+        raise ValueError("Between 1 and 12 rows and between 1 and 4 columns")
+    return Panels([Figure() for _ in range(rows * columns)], columns, shared, title)
+
+
+def tabs(*names, title=""):
+    """An empty figure for each name, shown one at a time: a tap on a name changes figure."""
+    if not names:
+        raise ValueError("At least one name is needed")
+    return Panels([Figure(n) for n in names], title=title, tabs=True)
+
+
+_AXES = ("title", "xlabel", "ylabel", "xlim", "ylim", "log", "equal", "logx", "polar", "on")
+
+
+def _open(on=None, **axes):
+    """A new figure, or the panel `on` with these titles and axes where it has none of its own."""
+    if on is None:
+        return Figure(**axes)
+    if not isinstance(on, Figure):
+        raise TypeError("on must be a figure, such as one of plot.panels")
+    for name, value in axes.items():
+        if not getattr(on, name):
+            setattr(on, name, value)
+    return on
 
 
 def _split(options, **defaults):
@@ -246,7 +372,7 @@ def _simple(draw, x, y, options):
     axes = _split(options)
     if isinstance(getattr(x, "time", None), np.ndarray) and y is None:
         axes.setdefault("xlabel", _t("Tempo (s)", "Time (s)"))
-    f = Figure(**axes)
+    f = _open(**axes)
     getattr(f, draw)(x, y, **options)
     return f.show()
 
@@ -272,20 +398,32 @@ def stem(x, y=None, **options):
 
 
 def bar(x, y=None, **options):
-    """Bars centred on x."""
+    """Bars centred on x, which can also be a list of names."""
     return _simple("bar", x, y, options)
 
 
 def band(x, low, high, **options):
     """Shaded area between two curves."""
     axes = _split(options)
-    return Figure(**axes).band(x, low, high, **options).show()
+    return _open(**axes).band(x, low, high, **options).show()
 
 
 def heatmap(z, x=None, y=None, **options):
     """Coloured map of `z[row, column]`: rows follow y from bottom to top, columns follow x."""
     axes = _split(options)
-    return Figure(**axes).heatmap(z, x, y, **options).show()
+    return _open(**axes).heatmap(z, x, y, **options).show()
+
+
+def polar(angle, radius=None, degrees=False, **options):
+    """Values around a centre, for example the pattern of an antenna. Angles are in radians, or in `degrees`, counterclockwise from the right. `ylim` sets the values at the centre and at the edge."""
+    if radius is None:
+        radius = angle
+        angle = np.linspace(0, 360 if degrees else 2 * np.pi, len(radius))
+    a = _numbers(angle, "angle")
+    draw = "scatter" if options.pop("scatter", False) else "line"
+    f = _open(polar=True, **_split(options))
+    f.polar = True
+    return getattr(f, draw)(np.deg2rad(a) if degrees else a, radius, **options).show()
 
 
 # Statistics
@@ -310,7 +448,7 @@ def histogram(values, bins="auto", density=False, **options):
             bins = np.arange(a.min() - 0.5, a.max() + width + 0.5, width)
     counts, edges = np.histogram(a, bins, density=density)
     axes = _split(options, ylabel=_t("Densità", "Density") if density else _t("Conteggio", "Count"))
-    return Figure(**axes).bar((edges[:-1] + edges[1:]) / 2, counts, width=float(edges[1] - edges[0]), **options).show()
+    return _open(**axes).bar((edges[:-1] + edges[1:]) / 2, counts, width=float(edges[1] - edges[0]), **options).show()
 
 
 def density(values, **options):
@@ -323,18 +461,58 @@ def density(values, **options):
     margin = 3 * np.sqrt(kernel.covariance[0, 0])
     x = np.linspace(a.min() - margin, a.max() + margin, 400)
     axes = _split(options, ylabel=_t("Densità", "Density"))
-    return Figure(**axes).line(x, kernel(x), **options).show()
+    return _open(**axes).line(x, kernel(x), **options).show()
 
 
 def ecdf(values, **options):
     """Share of the values not above x."""
     a = np.sort(_valid(values))
     axes = _split(options, ylabel=_t("Frazione dei valori", "Fraction of the values"), ylim=(0, 1.02))
-    return Figure(**axes).step(np.concatenate([[a[0]], a]), np.arange(len(a) + 1) / len(a), **options).show()
+    return _open(**axes).step(np.concatenate([[a[0]], a]), np.arange(len(a) + 1) / len(a), **options).show()
 
 
-def boxes(groups, positions=None, width=None, **options):
-    """A box for each group of values: median, quartiles, and whiskers to the farthest value within 1.5 times the height of the box. What lies beyond is drawn point by point."""
+def _support(distribution):
+    x = np.array([distribution.ppf(0.0005), distribution.ppf(0.9995)], dtype=float)
+    return x[0] - 0.05 * np.ptp(x), x[1] + 0.05 * np.ptp(x)
+
+
+def pdf(distribution, data=None, **options):
+    """Density of a distribution of scipy.stats, such as `norm(0, 1)`, or the probability of each value if it is discrete. `data` adds the histogram of a sample."""
+    discrete = hasattr(distribution.dist, "pmf")
+    low, high = _support(distribution)
+    label = options.pop("label", "") or _t("modello", "model")
+    f = _open(**_split(options, ylabel=_t("Probabilità", "Probability") if discrete else _t("Densità", "Density")))
+    if data is not None:
+        a = _valid(data)
+        low, high = min(low, a.min()), max(high, a.max())
+        if discrete:
+            x, n = np.unique(a, return_counts=True)
+            f.bar(x, n / len(a), label=_t("dati", "data"), color="violet", width=1.0)
+        else:
+            n, edges = np.histogram(a, min(200, len(np.histogram_bin_edges(a, "auto")) - 1), density=True)
+            f.bar((edges[:-1] + edges[1:]) / 2, n, label=_t("dati", "data"), color="violet", width=float(edges[1] - edges[0]))
+    if discrete:
+        x = np.arange(np.floor(low), np.ceil(high) + 1)
+        return f.stem(x, distribution.pmf(x), label=label, **options).show()
+    x = np.linspace(low, high, 500)
+    return f.line(x, distribution.pdf(x), label=label, **options).show()
+
+
+def cdf(distribution, data=None, **options):
+    """Probability of a value not above x, for a distribution of scipy.stats. `data` adds the share of a sample."""
+    low, high = _support(distribution)
+    label = options.pop("label", "") or _t("modello", "model")
+    f = _open(**_split(options, ylabel=_t("Probabilità cumulata", "Cumulative probability"), ylim=(0, 1.02)))
+    if data is not None:
+        a = np.sort(_valid(data))
+        low, high = min(low, a[0]), max(high, a[-1])
+        f.step(np.concatenate([[a[0]], a]), np.arange(len(a) + 1) / len(a), label=_t("dati", "data"), color="violet")
+    x = np.linspace(low, high, 500)
+    return f.line(x, distribution.cdf(x), label=label, **options).show()
+
+
+def boxes(groups, positions=None, width=None, names=None, **options):
+    """A box for each group of values, at the given positions or with the given names: median, quartiles, and whiskers to the farthest value within 1.5 times the height of the box. What lies beyond is drawn point by point."""
     data = [_valid(g) for g in groups]
     if not data:
         raise ValueError("At least one group is needed")
@@ -356,10 +534,17 @@ def boxes(groups, positions=None, width=None, **options):
         far = np.setdiff1d(a, inside)
         ox += [c] * len(far)
         oy += list(far)
-    f = Figure(**_split(options))
+    f = _open(**_split(options))
+    if names is not None:
+        if len(names) != len(data):
+            raise ValueError(f"There are {len(data)} groups and {len(names)} names")
+        f._names, first = [str(n) for n in names], x.min()
+        if positions is not None:
+            raise ValueError("Choose between positions and names")
+        px, mx, ox = np.array(px) - first, np.array(mx) - first, np.array(ox) - first
     f._add("path", np.array(px), np.array(py), _t("quartili ed estremi", "quartiles and extremes"), "cyan")
     f._add("path", np.array(mx), np.array(my), _t("mediana", "median"), "amber")
-    if ox:
+    if len(ox):
         f.scatter(ox, oy, label=_t("valori isolati", "outlying values"), color="violet")
     return f.show()
 
@@ -371,7 +556,7 @@ def regression(model, confidence=0.95, **options):
     axes = _split(options, **({"xlabel": _t("log₁₀(distanza / 1 m)", "log₁₀(distance / 1 m)"), "ylabel": "RSSI (dBm)"} if path else {}))
     x = np.linspace(model.x.min(), model.x.max(), 200)
     percent = f"{100 * confidence:g}%"
-    f = Figure(**axes)
+    f = _open(**axes)
     f.band(x, *model.band(x, confidence, prediction=True), label=_t(f"singole misure, {percent}", f"single values, {percent}"), color="violet")
     f.band(x, *model.band(x, confidence), label=_t(f"retta, {percent}", f"line, {percent}"), color="cyan")
     f.line(x, model.predict(x), label=_t("retta stimata", "fitted line"), color="cyan")
@@ -381,13 +566,13 @@ def regression(model, confidence=0.95, **options):
 def residuals(model, **options):
     """Differences between data and line. Any visible pattern means the model misses something."""
     axes = _split(options, xlabel=_t("Valore stimato", "Fitted value"), ylabel=_t("Residuo", "Residual"))
-    return Figure(**axes).scatter(model.predict(model.x), model.residuals, **options).hline(0).show()
+    return _open(**axes).scatter(model.predict(model.x), model.residuals, **options).hline(0).show()
 
 
 def roc(curve, **options):
     """ROC curve: detection against false alarm."""
     axes = _split(options, xlabel=_t("Falso allarme", "False alarm"), ylabel=_t("Rivelazione", "Detection"), xlim=(0, 1), ylim=(0, 1.02))
-    f = Figure(**axes).line(curve.false_alarm, curve.detection, label=f"AUC = {curve.auc:.3f}", **options)
+    f = _open(**axes).line(curve.false_alarm, curve.detection, label=f"AUC = {curve.auc:.3f}", **options)
     return f.line([0, 1], [0, 1], label=_t("a caso", "by chance"), color="violet", dashed=True).show()
 
 
@@ -404,7 +589,7 @@ def ber(points, label="", **options):
         return a
 
     axes = _split(options, xlabel="Eb/N0 (dB)", ylabel="BER", log=True)
-    f = Figure(**axes).line(x, positive([p.theory for p in points]), label=_t("teoria", "theory"), color="cyan")
+    f = _open(**axes).line(x, positive([p.theory for p in points]), label=_t("teoria", "theory"), color="cyan")
     f.band(x, positive([max(p.low, 0.1 / p.bits) for p in points]), positive([p.high for p in points]), label=_t("intervallo", "interval"), color="amber")
     return f.scatter(x, positive([p.ber for p in points]), label=label or _t("simulazione", "simulation"), color="amber").show()
 
@@ -419,10 +604,10 @@ def waveform(signal, **options):
         axes["ylabel"] = _t("Portante", "Carrier")
         axes.setdefault("ylim", (-0.1, 1.2))
         t, level = signal.levels()
-        return Figure(**axes).step(t / 1000, level, **options).show()
+        return _open(**axes).step(t / 1000, level, **options).show()
     if not isinstance(signal, Signal):
         raise TypeError("waveform needs a signals.Signal: for plain arrays use plot.line")
-    f = Figure(**axes)
+    f = _open(**axes)
     if signal.is_complex:
         return f.line(signal.time, signal.samples.real, label="I").line(signal.time, signal.samples.imag, label="Q").show()
     return f.line(signal, **options).show()
@@ -432,7 +617,7 @@ def _draw_spectrum(s, options, name):
     axes = _split(options, xlabel=_t("Frequenza (Hz)", "Frequency (Hz)"), ylabel=f"{name} ({s.unit})")
     top = float(np.max(s.values))
     axes.setdefault("ylim", (max(float(np.min(s.values)), top - 100) - 3, top + 5))
-    return Figure(**axes).line(s.frequencies, s.values, **options).show()
+    return _open(**axes).line(s.frequencies, s.values, **options).show()
 
 
 def spectrum(x, sample_rate=None, window="hann", **options):
@@ -451,20 +636,44 @@ def psd(x, sample_rate=None, segment=1024, **options):
 
 def spectrogram(x, sample_rate=None, nfft=256, hop=None, span=60, **options):
     """Frequency content over time. `span` is how many decibels below the maximum are coloured."""
+    s = _falling(x, sample_rate, nfft, hop)
+    axes = _split(options, xlabel=_t("Tempo (s)", "Time (s)"), ylabel=_t("Frequenza (Hz)", "Frequency (Hz)"))
+    top = float(np.max(s.db))
+    return _open(**axes).heatmap(s.db, s.times, s.frequencies, label="dB", low=top - span, high=top).show()
+
+
+def _falling(x, sample_rate, nfft, hop):
     from . import dsp
     s = x if isinstance(x, dsp.Spectrogram) else dsp.spectrogram(x, sample_rate, nfft, hop)
     if len(s.times) < 2:
         raise ValueError("The signal is too short for this nfft: choose a smaller one")
-    axes = _split(options, xlabel=_t("Tempo (s)", "Time (s)"), ylabel=_t("Frequenza (Hz)", "Frequency (Hz)"))
+    return s
+
+
+def waterfall(x, sample_rate=None, nfft=256, hop=None, span=60, **options):
+    """The spectrogram as radio receivers show it: frequency from left to right, time upwards, so the latest instant is at the top."""
+    s = _falling(x, sample_rate, nfft, hop)
+    axes = _split(options, xlabel=_t("Frequenza (Hz)", "Frequency (Hz)"), ylabel=_t("Tempo (s)", "Time (s)"))
     top = float(np.max(s.db))
-    return Figure(**axes).heatmap(s.db, s.times, s.frequencies, label="dB", low=top - span, high=top).show()
+    return _open(**axes).heatmap(np.asarray(s.db).T, s.frequencies, s.times, label="dB", low=top - span, high=top).show()
+
+
+def domains(x, nfft=256, title=""):
+    """The same signal in time, in frequency and in both: a tap on a name changes view."""
+    if not isinstance(x, Signal):
+        raise TypeError("domains needs a signals.Signal")
+    p = tabs(_t("Tempo", "Time"), _t("Frequenza", "Frequency"), _t("Tempo e frequenza", "Time and frequency"), title=title)
+    waveform(x, on=p[0])
+    spectrum(x, on=p[1])
+    spectrogram(x, nfft=min(nfft, max(16, len(x.samples) // 8)), on=p[2])
+    return p.show()
 
 
 def constellation(symbols, reference=None, **options):
     """Decision samples on the IQ plane, optionally with the ideal points."""
     z = np.asarray(getattr(symbols, "symbols", symbols)).astype(complex)
     axes = _split(options, xlabel="I", ylabel="Q", equal=True)
-    f = Figure(**axes)
+    f = _open(**axes)
     f.scatter(z.real, z.imag, label=_t("ricevuti", "received"), color="cyan", size=2.2)
     if reference is not None:
         r = np.unique(np.asarray(getattr(reference, "symbols", reference)).astype(complex))
@@ -482,7 +691,7 @@ def eye(x, samples_per_symbol=None, traces=100, **options):
     # One line with gaps: far lighter than a hundred separate series.
     x_all = np.concatenate([np.append(t, np.nan)] * len(pieces))
     y_all = np.column_stack([pieces, np.full(len(pieces), np.nan)]).ravel()
-    f = Figure(**axes)
+    f = _open(**axes)
     f._series.append({"draw": "path", "x": x_all, "y": y_all, "upper": None, "label": "", "color": "cyan", "reduced": False})
     return f.show()
 
@@ -496,7 +705,7 @@ def autocorrelation(x, max_lag=100, **options):
     lags = np.arange(len(r))
     limit = 2 / np.sqrt(len(a))
     axes = _split(options, xlabel=_t("Ritardo (campioni)", "Lag (samples)"), ylabel=_t("Autocorrelazione", "Autocorrelation"))
-    f = Figure(**axes).band(lags, np.full(len(r), -limit), np.full(len(r), limit), label=_t("compatibile con zero", "compatible with zero"), color="violet")
+    f = _open(**axes).band(lags, np.full(len(r), -limit), np.full(len(r), limit), label=_t("compatibile con zero", "compatible with zero"), color="violet")
     return f.stem(lags, r, label=_t("autocorrelazione", "autocorrelation"), color="cyan").show()
 
 
@@ -552,3 +761,50 @@ def live(title="", xlabel="", ylabel="", window=None, ylim=None, scatter=False, 
             view.add(p.time - start, p.rssi)
     """
     return Live(title, xlabel, ylabel, window, ylim, scatter, every)
+
+
+class LiveWaterfall:
+    """A map that grows one row at a time and keeps the last `rows`, redrawn at most a few times a second."""
+
+    def __init__(self, x, title="", xlabel="", ylabel="", label="", rows=120, low=None, high=None, every=0.25):
+        self.figure = Figure(title, xlabel, ylabel or _t("Tempo (s)", "Time (s)"))
+        self.x = _numbers(x, "x")
+        self.rows = int(rows)
+        self.every = float(every)
+        self.label, self.low, self.high = label, low, high
+        self._kept = []
+        self._last = 0.0
+        self._start = time.monotonic()
+
+    def add(self, values, at=None):
+        """Adds a row measured at the time `at`, by default the seconds since the plot was created."""
+        row = _numbers(values, "values")
+        if len(row) != len(self.x):
+            raise ValueError(f"The row has {len(row)} values and x has {len(self.x)}")
+        self._kept.append((time.monotonic() - self._start if at is None else float(at), row))
+        del self._kept[:-self.rows]
+        if time.monotonic() - self._last >= self.every:
+            self.show()
+
+    def show(self):
+        """Redraws at once."""
+        if len(self._kept) < 2:
+            return
+        self._last = time.monotonic()
+        self.figure.clear().heatmap(np.array([r for _, r in self._kept]), self.x, [t for t, _ in self._kept], self.label, self.low, self.high).show()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.show()
+
+
+def live_waterfall(x, title="", xlabel="", ylabel="", label="", rows=120, low=None, high=None, every=0.25):
+    """A waterfall to be filled while data arrive, one row of values for the positions `x` at a time. Fix `low` and `high` to keep the same colours.
+
+    with plot.live_waterfall(frequencies, label="dB", low=-80, high=0) as view:
+        for block in blocks:
+            view.add(dsp.spectrum(block, rate).values)
+    """
+    return LiveWaterfall(x, title, xlabel, ylabel, label, rows, low, high, every)

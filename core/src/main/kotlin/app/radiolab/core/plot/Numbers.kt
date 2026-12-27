@@ -44,9 +44,37 @@ private fun String.trimZeros(): String = if (any { it == ',' || it == '.' }) tri
 fun superscript(n: Int): String = n.toString().map { "⁰¹²³⁴⁵⁶⁷⁸⁹".getOrElse(it - '0') { _ -> '⁻' } }.joinToString("")
 
 /** Tick label: decimals depend on the step, so all ticks have the same number of them. */
-fun tickLabel(v: Double, step: Double, log: Boolean): String {
-    if (log) return "10" + superscript(v.toInt())
+fun tickLabel(v: Double, step: Double): String {
     if (abs(v) >= 1e6 || (step < 1e-4 && v != 0.0)) return compact(v)
     val decimals = if (step <= 0) 0 else (-floor(log10(step) + 1e-9)).toInt().coerceIn(0, 5)
     return String.format(I18n.locale, "%.${decimals}f", v)
+}
+
+/** Positions on an axis with what is written next to them. */
+class Ticks(val at: DoubleArray, val labels: List<String>)
+
+/**
+ * Ticks of an axis between [min] and [max]. On a logarithmic axis the limits and the positions are
+ * powers of ten: whole decades if at least two are visible, otherwise round values inside them.
+ */
+fun ticks(min: Double, max: Double, target: Int, log: Boolean = false, names: List<String> = emptyList()): Ticks {
+    if (names.isNotEmpty()) {
+        val visible = names.indices.filter { it >= min && it <= max }
+        val every = 1 + visible.size / (2 * target.coerceAtLeast(1))
+        return visible.filterIndexed { i, _ -> i % every == 0 }.let { v -> Ticks(DoubleArray(v.size) { v[it].toDouble() }, v.map { names[it] }) }
+    }
+    if (log) {
+        val first = ceil(min - 1e-9).toInt()
+        val last = floor(max + 1e-9).toInt()
+        if (last - first >= 2) {
+            val decades = (first..last step ((last - first) / 6).coerceAtLeast(1)).toList()
+            return Ticks(DoubleArray(decades.size) { decades[it].toDouble() }, decades.map { "10" + superscript(it) })
+        }
+        val inside = (first - 1..last).flatMap { d -> listOf(1.0, 2.0, 5.0).map { it * 10.0.pow(d) } }.filter { log10(it) in min..max }
+        val values = if (inside.size >= 2) inside.toDoubleArray() else niceTicks(10.0.pow(min), 10.0.pow(max), target).filter { it > 0 }.toDoubleArray()
+        return Ticks(DoubleArray(values.size) { log10(values[it]) }, values.map { compact(it) })
+    }
+    val at = niceTicks(min, max, target)
+    val step = if (at.size > 1) at[1] - at[0] else 0.0
+    return Ticks(at, at.map { tickLabel(it, step) })
 }

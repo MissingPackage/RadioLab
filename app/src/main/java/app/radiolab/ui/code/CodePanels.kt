@@ -38,11 +38,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
@@ -55,15 +59,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import app.radiolab.core.Export
 import app.radiolab.core.I18n
 import app.radiolab.core.code.ConsoleKind
 import app.radiolab.core.code.ConsoleLine
 import app.radiolab.core.code.ProjectFile
 import app.radiolab.core.code.ProjectInfo
 import app.radiolab.core.plot.PlotSvg
-import app.radiolab.core.python.PlotDraw
-import app.radiolab.core.python.PlotSpec
 import app.radiolab.core.python.PythonPhase
 import app.radiolab.core.tr
 import app.radiolab.ui.LocalServices
@@ -74,18 +75,12 @@ import app.radiolab.ui.components.PrimaryButton
 import app.radiolab.ui.components.SecondaryButton
 import app.radiolab.ui.components.Small
 import app.radiolab.ui.components.WrapRow
-import app.radiolab.ui.plot.Axis
-import app.radiolab.ui.plot.Draw
-import app.radiolab.ui.plot.Guide
-import app.radiolab.ui.plot.HeatData
-import app.radiolab.ui.plot.Heatmap
-import app.radiolab.ui.plot.Plot
-import app.radiolab.ui.plot.Series
 import app.radiolab.ui.theme.Lab
 import app.radiolab.ui.theme.LabIcons
 import app.radiolab.ui.theme.LocalMono
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
 
 internal fun moment(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, I18n.locale).format(Date(millis))
 
@@ -294,65 +289,39 @@ private fun Line(state: CodeState, l: ConsoleLine) {
 
 // Plots
 
-private val COLORS = mapOf("amber" to Lab.Amber, "cyan" to Lab.Cyan, "rose" to Lab.Rose, "violet" to Lab.Violet)
-
-private fun series(spec: PlotSpec): List<Series> {
-    val order = COLORS.values.toList()
-    var next = 0
-    return spec.series.map { s ->
-        val given = COLORS[s.color]
-        val position = if (given == null) next++ else 0
-        val draw = when (s.draw) {
-            PlotDraw.LINE -> Draw.LINE
-            PlotDraw.PATH -> Draw.PATH
-            PlotDraw.STEP -> Draw.STEP
-            PlotDraw.STEM -> Draw.STEM
-            PlotDraw.POINTS -> Draw.POINTS
-            PlotDraw.BARS -> Draw.BARS
-            PlotDraw.BAND -> Draw.BAND
-        }
-        // From the fifth series the colours start again, told apart by the dashes.
-        Series(s.label, s.x, s.y, given ?: order[position % order.size], draw, s.upper, s.width ?: 1.0, s.dashed || position >= order.size, pointRadius = s.size?.toFloat() ?: 3f, inLegend = s.label.isNotEmpty())
-    }
-}
-
-@Composable
-internal fun Drawing(spec: PlotSpec, height: Dp) {
-    val series = remember(spec) { series(spec) }
-    val guides = remember(spec) { spec.guides.map { Guide(it.value, it.label, Lab.TextDim, it.vertical) } }
-    val x = Axis(spec.x.label, spec.x.unit, spec.x.min, spec.x.max)
-    val y = Axis(spec.y.label, spec.y.unit, spec.y.min, spec.y.max, spec.y.log)
-    val heat = spec.heat
-    if (heat != null) Heatmap(remember(spec) { HeatData(heat.x, heat.y, heat.z) }, x, y, heat.label, heat.low, heat.high, height = height, points = series)
-    else Plot(series, x, y, height = height, guides = guides, equalAspect = spec.equal)
-}
-
-/** The numbers of a plot, one row per point. */
-private fun table(spec: PlotSpec): String {
-    spec.heat?.let { h -> return Export.csv(listOf(spec.x.label.ifEmpty { "x" }, spec.y.label.ifEmpty { "y" }, h.label.ifEmpty { "value" }), h.x.indices.flatMap { c -> h.y.indices.map { r -> listOf(h.x[c], h.y[r], h.z[c][r]) } }) }
-    val rows = spec.series.flatMapIndexed { i, s -> s.x.indices.map { k -> listOf(s.label.ifEmpty { "${i + 1}" }, s.x[k], s.y[k], s.upper?.get(k)) } }
-    return Export.csv(listOf("series", "x", "y", "upper"), rows)
-}
-
 @Composable
 internal fun OutputCard(o: RunOutput, height: Dp, trailing: @Composable () -> Unit) {
     val services = LocalServices.current.code
+    val scope = rememberCoroutineScope()
+    val drawn = rememberGraphicsLayer()
+    val scales = remember { Scales() }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Lab.Panel).padding(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(o.title.ifEmpty { tr("Senza titolo", "Untitled") }, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val name = o.title.map { if (it.isLetterOrDigit()) it else '_' }.joinToString("").take(40).ifEmpty { "plot" }
-            DotsMenu(
-                tr("Azioni sul grafico", "Plot actions"),
-                *if (o.plot != null) arrayOf(
-                    tr("Esporta il disegno (SVG)", "Export the drawing (SVG)") to { val svg = PlotSvg.draw(o.plot); services.transfer.save("$name.svg", "image/svg+xml") { it.write(svg.toByteArray()) } },
-                    tr("Esporta i dati (CSV)", "Export the data (CSV)") to { val csv = table(o.plot); services.transfer.save("$name.csv", "text/csv") { it.write(csv.toByteArray()) } },
-                ) else arrayOf(tr("Esporta l'immagine (PNG)", "Export the picture (PNG)") to { services.transfer.save("$name.png", "image/png") { it.write(o.png ?: ByteArray(0)) } }),
-            )
+            val plot = o.plot
+            val actions = if (plot != null) buildList {
+                val free = remember(plot) { listOf(true, false).filter { up -> plot.parts.any { canBeLogarithmic(it, up) } } }
+                for (up in free) {
+                    val now = (if (up) scales.y else scales.x) ?: plot.parts.first { canBeLogarithmic(it, up) }.let { if (up) it.y.log else it.x.log }
+                    val text = if (up) (if (now) tr("Asse verticale lineare", "Linear vertical axis") else tr("Asse verticale logaritmico", "Logarithmic vertical axis"))
+                    else if (now) tr("Asse orizzontale lineare", "Linear horizontal axis") else tr("Asse orizzontale logaritmico", "Logarithmic horizontal axis")
+                    add(text to { if (up) scales.y = !now else scales.x = !now })
+                }
+                add(tr("Esporta com'è sullo schermo (PNG)", "Export as on the screen (PNG)") to {
+                    scope.launch { services.encodeImage(drawn.toImageBitmap()).let { png -> services.transfer.save("$name.png", "image/png") { it.write(png) } } }
+                    Unit
+                })
+                add(tr("Esporta il disegno intero (SVG)", "Export the whole drawing (SVG)") to { val svg = PlotSvg.draw(plot); services.transfer.save("$name.svg", "image/svg+xml") { it.write(svg.toByteArray()) } })
+                add(tr("Esporta i dati (CSV)", "Export the data (CSV)") to { val csv = table(plot); services.transfer.save("$name.csv", "text/csv") { it.write(csv.toByteArray()) } })
+            } else listOf(tr("Esporta l'immagine (PNG)", "Export the picture (PNG)") to { services.transfer.save("$name.png", "image/png") { it.write(o.png ?: ByteArray(0)) } })
+            DotsMenu(tr("Azioni sul grafico", "Plot actions"), *actions.toTypedArray())
             trailing()
         }
         if (o.plot != null) {
-            Drawing(o.plot, height)
-            if (o.plot.series.any { it.reduced }) Small(tr("I punti sono troppi per disegnarli tutti: si vedono gli estremi di ogni intervallo, o un campione.", "There are too many points to draw them all: the extremes of each interval, or a sample, are shown."), Modifier.padding(top = 6.dp))
+            // Recorded while it is drawn, so that it can be exported exactly as it looks.
+            Box(Modifier.drawWithContent { drawn.record { drawRect(Lab.Panel); this@drawWithContent.drawContent() }; drawLayer(drawn) }) { Drawing(o.plot, height, scales) }
+            if (o.plot.parts.any { p -> p.series.any { it.reduced } }) Small(tr("I punti sono troppi per disegnarli tutti: si vedono gli estremi di ogni intervallo, o un campione.", "There are too many points to draw them all: the extremes of each interval, or a sample, are shown."), Modifier.padding(top = 6.dp))
         } else {
             val image = remember(o) { o.png?.let(services.decodeImage) }
             if (image != null) Image(image, o.title, Modifier.fillMaxWidth().heightIn(max = height * 1.6f).aspectRatio(o.aspect.toFloat().coerceIn(0.2f, 5f), matchHeightConstraintsFirst = false), contentScale = ContentScale.Fit)
